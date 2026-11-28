@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<title>Weihnachtskarte erstellen</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="Erstelle eine animierte Weihnachtskarte mit Namen und verschicke sie als Link.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Weihnachtskarte erstellen">
+<meta property="og:description" content="Erstelle eine animierte Weihnachtskarte mit Namen und verschicke sie als Link.">
+<meta property="og:image" content="https://lw-ventures.github.io/weihnachtskarte/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #05070f; --panel: rgba(13, 20, 42, 0.72); --line: #1e2a4d; --line-hi: #34477d;
+    --text: #e2e8f7; --muted: #9aa6c4; --gold: #f5cf73; --gold-dim: #b8913d; --red: #ef3b4d;
+    --mono: "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 15px/1.55 var(--mono);
+    background: radial-gradient(ellipse 90% 60% at 50% 0%, #0f1a38 0%, #070b1a 55%, #03040a 100%) fixed, var(--bg);
+  }
+  main {
+    max-width: 1000px; margin: 0 auto; padding: 40px 20px 56px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 48px; align-items: start;
+  }
+  header { grid-column: 1 / -1; }
+  h1 { margin: 0; font-size: clamp(24px, 4.5vw, 34px); line-height: 1.15; color: var(--gold); font-weight: 700; letter-spacing: 0.01em; }
+  h1 span { color: var(--text); }
+  .lead { margin: 10px 0 0; color: var(--muted); max-width: 52ch; }
+
+  form { display: grid; gap: 26px; }
+  .field { display: grid; gap: 8px; }
+  label, .label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .prefix { color: var(--muted); white-space: nowrap; }
+  input[type=text] {
+    width: 100%; padding: 12px 14px; font: 16px var(--mono); color: var(--text);
+    background: rgba(5, 8, 20, 0.7); border: 1px solid var(--line); border-radius: 8px; outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type=text]::placeholder { color: #8390b5; }
+  input[type=text]:focus { border-color: var(--gold-dim); box-shadow: 0 0 0 3px rgba(245, 207, 115, 0.12); }
+  .help { font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  .help.warn { color: #f0b46a; }
+  .count { margin-left: auto; font-size: 12px; color: #8a97b8; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; }
+  .seg button {
+    font: 14px var(--mono); color: var(--muted); background: transparent; border: 0; padding: 9px 16px; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: rgba(245, 207, 115, 0.14); color: var(--gold); }
+
+  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .style {
+    position: relative; display: grid; gap: 6px; justify-items: center; padding: 14px 8px 12px; cursor: pointer;
+    text-transform: none; letter-spacing: normal;
+    border: 1px solid var(--line); border-radius: 10px; background: rgba(5, 8, 20, 0.5);
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .style:hover { border-color: var(--line-hi); }
+  .style:active { transform: scale(0.98); }
+  .style input { position: absolute; opacity: 0; pointer-events: none; }
+  .style:has(input:checked) { border-color: var(--gold-dim); background: rgba(245, 207, 115, 0.07); }
+  .style:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(245, 207, 115, 0.25); }
+  .sample { font: 900 24px "Arial Black", "Segoe UI Black", Impact, sans-serif; line-height: 1.1; }
+  .sample.zucker {
+    background: repeating-linear-gradient(-55deg, #f2f5fb 0 7px, var(--red) 7px 12px);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sample.rot { color: var(--red); }
+  .sample.weiss { color: #f2f5fb; }
+  .style small { font-size: 12px; color: var(--muted); }
+
+  .result { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .result input[type=text] { font-size: 13px; color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    font: 14px var(--mono); padding: 10px 16px; border-radius: 8px; cursor: pointer; text-decoration: none;
+    border: 1px solid var(--line-hi); background: transparent; color: var(--text);
+    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .btn:hover { border-color: var(--gold-dim); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--gold); border-color: var(--gold); color: #1a1405; font-weight: 700; }
+  .btn.primary:hover { background: #ffdc85; }
+  .btn[hidden] { display: none; }
+  .tip { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+
+  .preview { position: sticky; top: 24px; display: grid; gap: 12px; justify-items: center; }
+  .phone {
+    width: 300px; height: 620px; border-radius: 34px; padding: 10px; background: #0b0f1c;
+    border: 1px solid #222c4a; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255,255,255,0.03);
+  }
+  .screen { width: 100%; height: 100%; border-radius: 26px; overflow: hidden; position: relative; background: var(--bg); }
+  .screen iframe { position: absolute; top: 0; left: 0; width: 375px; height: 750px; border: 0; transform-origin: 0 0; transform: scale(0.7467); }
+  .preview .help { text-align: center; }
+
+  @media (max-width: 840px) {
+    main { grid-template-columns: 1fr; gap: 32px; padding-top: 28px; }
+    .preview { position: static; }
+  }
+  @media (max-width: 380px) {
+    .phone { width: 270px; height: 558px; }
+    .screen iframe { transform: scale(0.672); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Weihnachtskarte <span>erstellen</span></h1>
+    <p class="lead">Namen eintragen, Farbe wählen, Link kopieren. Den Link kannst du verschicken oder auf einen NFC-Tag schreiben.</p>
+  </header>
+
+  <form id="f" autocomplete="off" onsubmit="return false">
+    <div class="field">
+      <div class="row"><label for="an">Für wen?</label><span class="count" id="anCount"></span></div>
+      <div class="row"><span class="prefix">Frohe Weihnachten,</span><input type="text" id="an" maxlength="40" placeholder="Oma und Opa"></div>
+      <div class="help" id="anHelp">Leer lassen für eine Karte ohne Namen.</div>
+    </div>
+
+    <div class="field">
+      <div class="row"><label for="von">Von wem?</label><span class="count" id="vonCount"></span></div>
+      <input type="text" id="von" maxlength="40" placeholder="z. B. Anna und Ben">
+      <div class="row" id="numRow">
+        <div class="seg" role="group" aria-label="Verbform">
+          <button type="button" data-n="1" aria-pressed="false">wünscht</button>
+          <button type="button" data-n="2" aria-pressed="true">wünschen</button>
+        </div>
+        <span class="help" id="vonHelp" style="min-height:0"></span>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="styleLabel">Farbe des Namens</span>
+      <div class="styles" role="radiogroup" aria-labelledby="styleLabel">
+        <label class="style"><input type="radio" name="stil" value="zucker" checked><span class="sample zucker">Tim</span><small>Zuckerstange</small></label>
+        <label class="style"><input type="radio" name="stil" value="rot"><span class="sample rot">Tim</span><small>Rot</small></label>
+        <label class="style"><input type="radio" name="stil" value="weiss"><span class="sample weiss">Tim</span><small>Weiß</small></label>
+      </div>
+    </div>
+
+    <div class="result">
+      <span class="label">Dein Link</span>
+      <input type="text" id="link" readonly aria-label="Link zur Karte">
+      <div class="actions">
+        <button type="button" class="btn primary" id="copy">Link kopieren</button>
+        <button type="button" class="btn" id="share" hidden>Teilen</button>
+        <a class="btn" id="open" target="_blank" rel="noopener">Karte öffnen</a>
+      </div>
+      <p class="tip">NFC: Den kopierten Link mit einer NFC-App (z.&nbsp;B. „NFC Tools“) als URL auf den Tag schreiben.</p>
+    </div>
+  </form>
+
+  <aside class="preview" aria-label="Vorschau">
+    <div class="phone"><div class="screen"><iframe id="pv" title="Vorschau der Karte"></iframe></div></div>
+    <button type="button" class="btn" id="replay">Vorschau neu abspielen</button>
+    <div class="help">Die Karte baut sich ca. 12 Sekunden lang auf.</div>
+  </aside>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const MAX = 32, LONG = 16;
+// muss zur Karte passen (index.html → cleanName)
+const clean = s => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} .,'&+\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX).trim();
+const guessPlural = s => /(^|\s)(und|&|\+)(\s|$)|,/i.test(s);
+const cardUrl = new URL('./', location.href);            // Karte liegt im selben Ordner (index.html)
+
+let n = 2, nTouched = false, timer = 0;
+
+function encode(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function state() {
+  const an = clean($('an').value), von = clean($('von').value);
+  const stil = document.querySelector('input[name=stil]:checked').value;
+  return { an, von, stil, n };
+}
+
+function update(reloadPreview = true) {
+  const rawAn = $('an').value, rawVon = $('von').value;
+  const s = state();
+
+  // Verbform automatisch vorschlagen, bis man sie selbst anklickt
+  if (!nTouched && s.von) { n = guessPlural(s.von) ? 2 : 1; s.n = n; }
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === n)));
+  $('numRow').style.display = s.von ? '' : 'none';
+  $('vonHelp').textContent = s.von ? `→ „${n === 2 ? 'wünschen' : 'wünscht'} ${s.von}“` : '';
+
+  // Hinweise
+  $('anCount').textContent = rawAn ? `${s.an.length}/${MAX}` : '';
+  $('vonCount').textContent = rawVon ? `${s.von.length}/${MAX}` : '';
+  const help = $('anHelp');
+  help.classList.remove('warn');
+  if (!rawAn.trim()) help.textContent = 'Leer lassen für eine Karte ohne Namen.';
+  else if (clean(rawAn) !== rawAn.replace(/\s+/g, ' ').trim()) { help.textContent = 'Emojis und manche Sonderzeichen werden nicht angezeigt.'; help.classList.add('warn'); }
+  else if (s.an.length > LONG) { help.textContent = 'Langer Name: wird kleiner oder zweizeilig. Schau in die Vorschau.'; help.classList.add('warn'); }
+  else help.textContent = `→ „Frohe Weihnachten, ${s.an}!“`;
+
+  // Link
+  const url = new URL(cardUrl);
+  url.search = '?k=' + encode(s);
+  $('link').value = url.href;
+  $('open').href = url.href;
+
+  if (reloadPreview) { clearTimeout(timer); timer = setTimeout(() => { $('pv').src = url.href; }, 700); }
+}
+
+$('an').addEventListener('input', () => update());
+$('von').addEventListener('input', () => update());
+document.querySelectorAll('input[name=stil]').forEach(r => r.addEventListener('change', () => update()));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { n = +b.dataset.n; nTouched = true; update(); }));
+$('replay').addEventListener('click', () => { $('pv').src = $('link').value; });
+
+$('copy').addEventListener('click', async () => {
+  const btn = $('copy'), link = $('link').value;
+  try { await navigator.clipboard.writeText(link); }
+  catch (e) { $('link').select(); document.execCommand('copy'); }
+  btn.textContent = 'Kopiert ✓';
+  setTimeout(() => { btn.textContent = 'Link kopieren'; }, 1600);
+});
+
+if (navigator.share) {
+  $('share').hidden = false;
+  $('share').addEventListener('click', () => {
+    const s = state();
+    navigator.share({ title: s.an ? `Frohe Weihnachten, ${s.an}!` : 'Frohe Weihnachten', url: $('link').value }).catch(() => {});
+  });
+}
+
+update(false);
+$('pv').src = $('link').value;
+})();
+</script>
+</body>
+</html>

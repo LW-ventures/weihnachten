@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<title>Frohe Weihnachten</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="Eine kleine animierte Weihnachtskarte – öffnen und zuschauen.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Frohe Weihnachten">
+<meta property="og:description" content="Eine kleine animierte Weihnachtskarte – öffnen und zuschauen.">
+<meta property="og:image" content="https://lw-ventures.github.io/weihnachtskarte/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  html, body { margin: 0; height: 100%; background: #05070f; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: manipulation; cursor: pointer;
+           -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Animierte Weihnachtskarte aus Textzeichen: Frohe Weihnachten"></canvas>
+<script>
+(() => {
+'use strict';
+
+// ---------- Personalisierung aus dem Link ----------
+// Klartext:     ?an=Oma%20und%20Opa&von=Anna%20und%20Ben&stil=zucker|rot|weiss&n=1|2
+// Verschleiert: ?k=<base64url von {"an":"…","von":"…","stil":"…","n":1|2}>  (erzeugt erstellen.html)
+// n: 1 = "wünscht", 2 = "wünschen"; fehlt n, wird anhand von "und", "&" oder Komma geraten.
+const MAX_NAME = 32;
+function cleanName(s) {
+  return String(s || '').normalize('NFC')
+    .replace(/[^\p{L}\p{N} .,'&+\-]/gu, '')   // Emojis und Sonderzeichen raus
+    .replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+}
+function readParams() {
+  const q = new URLSearchParams(location.search);
+  let o = { an: q.get('an'), von: q.get('von'), stil: q.get('stil'), n: q.get('n') };
+  const k = q.get('k');
+  if (k) {
+    try {
+      const b = atob(k.replace(/-/g, '+').replace(/_/g, '/'));
+      o = Object.assign(o, JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)))));
+    } catch (e) { /* kaputter Link → allgemeine Karte */ }
+  }
+  return o;
+}
+const P = readParams();
+const NAME = cleanName(P.an);                                   // Empfänger, leer = allgemeine Karte
+const FROM = cleanName(P.von);                                   // Absender, leer = keine Absenderzeile
+// Namensfarbe, im Generator wählbar: zucker (Zuckerstange), rot, weiss ("schnee" = weiss)
+const STYLES = ['zucker', 'rot', 'weiss'];
+let nameStyle = P.stil === 'schnee' ? 'weiss' : STYLES.includes(P.stil) ? P.stil : 'zucker';
+// "wünschen" bei mehreren Absendern, sonst "wünscht" ("Familie Müller wünscht")
+const plural = String(P.n) === '2' ? true : String(P.n) === '1' ? false : /(^|\s)(und|&|\+)(\s|$)|,/i.test(FROM);
+if (NAME) document.title = `Frohe Weihnachten, ${NAME}!`;
+const SUBTITLE = FROM ? `${plural ? 'wünschen' : 'wünscht'} ${FROM}` : '';
+
+const CONFIG = {
+  spin: 0.45,           // Drehgeschwindigkeit (rad/s)
+};
+
+// Zeitplan (Sekunden): Baum → Lichterkette → Kugeln → Stern → Schrift → Name → Absender.
+// Die Geschenke bringt der Weihnachtsmann erst nach dem Antippen (oder automatisch).
+const T_TREE = 0.5, TREE_DUR = 2.8;
+const T_LIGHTS = 3.5, LIGHTS_DUR = 2.0;
+const T_ORNS = 5.7, ORNS_DUR = 1.3;
+const T_STARTIME = 7.4;
+const T_TITLE = 8.0, TITLE_DUR = 1.3;
+const T_NAME = T_TITLE + TITLE_DUR + 0.15, NAME_DUR = NAME ? 1.1 : 0;
+const T_SUB = T_NAME + NAME_DUR + 0.2, SUB_DT = 0.05;
+const T_DONE = T_SUB + SUBTITLE.length * SUB_DT;
+const HINT_DELAY = 7;          // Hinweis "Tippe auf den Bildschirm" nach dem Text
+const AUTO_DELAY = 20;         // Schlitten kommt von selbst, wenn niemand tippt
+const T_BREATH0 = T_LIGHTS + LIGHTS_DUR + 3, BREATH_EVERY = 6;
+const FALL_DUR = 0.75;
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const FONT = '"Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace';
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2;
+
+let seed = 20261224;
+const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+
+// ---------- Farbpaletten (je 10 Helligkeitsstufen) ----------
+const LEVELS = 10;
+const COLORS = [];
+const hsl = (h, s, l) => `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(1)}%)`;
+function pal(fn) { const id = COLORS.length / LEVELS; for (let i = 0; i < LEVELS; i++) COLORS.push(fn(i / (LEVELS - 1))); return id; }
+const P_GREEN  = pal(b => hsl(138 - b * 18, 50 + b * 20, 15 + b * 40));
+const P_TRUNK  = pal(b => hsl(25, 45, 12 + b * 28));
+const P_RED    = pal(b => hsl(355, 82, 22 + b * 44));
+const P_GOLD   = pal(b => hsl(43, 92, 26 + b * 50));
+const P_BLUE   = pal(b => hsl(212, 85, 28 + b * 44));
+const P_PURPLE = pal(b => hsl(290, 60, 30 + b * 40));
+const P_SILVER = pal(b => hsl(210, 18, 38 + b * 55));
+const P_WARM   = pal(b => hsl(40, 100, 38 + b * 47));
+const P_SNOW   = pal(b => hsl(215, 30, 28 + b * 62));
+const P_FLASH  = pal(b => hsl(52, 100, 70 + b * 30));
+const P_TEXT   = pal(b => hsl(44 - b * 4, 95, 30 + b * 52));
+const P_GIFT_R = pal(b => hsl(350, 70, 20 + b * 38));
+const P_GIFT_B = pal(b => hsl(195, 70, 20 + b * 38));
+const P_GIFT_G = pal(b => hsl(150, 55, 18 + b * 34));
+const P_SKIN   = pal(b => hsl(24, 70, 40 + b * 40));
+const P_WHITE  = pal(b => hsl(210, 25, 55 + b * 43));
+const P_CANDY  = pal(b => hsl(354, 92, 34 + b * 28));
+const P_ICE    = pal(b => hsl(200, 90, 70 + b * 26));
+const P_THREAD = pal(b => hsl(210, 15, 30 + b * 40));
+
+// ---------- Punktwolke ----------
+const T_FOL = 0, T_TRUNK = 1, T_ORN = 2, T_LIGHT = 3, T_GIFT = 4, T_GROUND = 5, T_RIBBON = 6, T_STAR = 7, T_SNOW = 8,
+      T_FLASHG = 9, T_LIGHTHEAD = 10, T_SLEIGH = 13, T_NOSE = 14, T_FX = 15, T_LIGHTWAVE = 16;
+const aX = [], aY = [], aZ = [], aNX = [], aNY = [], aNZ = [], aB = [], aT = [], aP = [], aPH = [];
+function add(x, y, z, nx, ny, nz, birth, type, p) {
+  const l = Math.hypot(nx, ny, nz) || 1;
+  aX.push(x); aY.push(y); aZ.push(z); aNX.push(nx / l); aNY.push(ny / l); aNZ.push(nz / l);
+  aB.push(birth); aT.push(type); aP.push(p); aPH.push(rnd());
+}
+
+const GROUND = -1.12, Y0 = -0.85, Y1 = 1.0, RB = 0.84, TIERS = 5;
+const radiusAt = u => { const f = (u * TIERS) % 1; return RB * (1 - u) * (0.6 + 0.4 * (1 - f)) + 0.015; };
+
+// Nadeln: Kegel mit Etagen
+for (let n = 0; n < 17000;) {
+  const u = rnd();
+  if (rnd() > (1 - u) * 0.9 + 0.1) continue;
+  n++;
+  const th = rnd() * TAU;
+  const r = radiusAt(u) * (0.78 + 0.22 * Math.sqrt(rnd())) * (1 + 0.06 * Math.sin(th * 9 + u * 37));
+  const y = Y0 + u * (Y1 - Y0) + (rnd() - 0.5) * 0.025;
+  add(r * Math.cos(th), y, r * Math.sin(th), Math.cos(th), 0.45, Math.sin(th), T_TREE + u * TREE_DUR + rnd() * 0.3, T_FOL, P_GREEN);
+}
+// Stamm
+for (let n = 0; n < 700; n++) {
+  const th = rnd() * TAU, v = rnd();
+  add(0.1 * Math.cos(th), GROUND + v * (Y0 - GROUND + 0.05), 0.1 * Math.sin(th), Math.cos(th), 0, Math.sin(th), 0.3 + v * 0.4, T_TRUNK, P_TRUNK);
+}
+// Schneeboden
+for (let n = 0; n < 2400; n++) {
+  const r = 1.25 * Math.sqrt(rnd()), th = rnd() * TAU;
+  add(r * Math.cos(th), GROUND, r * Math.sin(th), 0, 1, 0, 0.05 + r * 0.35, T_GROUND, P_SNOW);
+}
+// Kugeln
+const ORN_PALS = [P_RED, P_GOLD, P_BLUE, P_PURPLE, P_SILVER, P_RED, P_GOLD];
+const NORN = 26;
+for (let i = 0; i < NORN; i++) {
+  const u = 0.05 + (i / NORN) * 0.8 + (rnd() - 0.5) * 0.03;
+  const th = i * 2.39996 + rnd() * 0.3;
+  const rr = radiusAt(u) * 0.92 + 0.03;
+  const ox = rr * Math.cos(th), oz = rr * Math.sin(th), oy = Y0 + u * (Y1 - Y0) - 0.02;
+  const br = (0.055 + 0.02 * rnd()) * (1 - 0.45 * u);
+  const p = ORN_PALS[(rnd() * ORN_PALS.length) | 0];
+  const birth = T_ORNS + rnd() * ORNS_DUR;
+  for (let k = 0; k < 260; k++) {
+    const zz = rnd() * 2 - 1, a = rnd() * TAU, q = Math.sqrt(1 - zz * zz);
+    const nx = q * Math.cos(a), ny = zz, nz = q * Math.sin(a);
+    add(ox + nx * br, oy + ny * br, oz + nz * br, nx, ny, nz, birth, T_ORN, p);
+  }
+}
+// Lichterkette (Spirale)
+// Die Kette wird von unten nach oben "angelegt": jede Birne leuchtet beim Erscheinen hell auf,
+// dadurch läuft ein heller Lichtpunkt einmal spiralförmig um den Baum nach oben.
+const NL = 280, TURNS = 6;
+for (let i = 0; i < NL; i++) {
+  const u = 0.02 + (i / NL) * 0.94;
+  const th = u * TURNS * TAU;
+  const r = radiusAt(u) + 0.03;
+  const p = i % 6 === 0 ? P_RED : i % 9 === 0 ? P_BLUE : P_WARM;
+  add(r * Math.cos(th), Y0 + u * (Y1 - Y0), r * Math.sin(th), Math.cos(th), 0.3, Math.sin(th), T_LIGHTS + (i / NL) * LIGHTS_DUR, T_LIGHT, p);
+}
+// Geschenke
+const GIFTS = [
+  { x: -0.92, z: 0.25, w: 0.30, h: 0.24, d: 0.26, p: P_GIFT_R },
+  { x: 0.85, z: 0.42, w: 0.26, h: 0.20, d: 0.26, p: P_GIFT_B },
+  { x: 0.10, z: -0.95, w: 0.34, h: 0.18, d: 0.24, p: P_GIFT_G },
+  { x: 0.35, z: 0.92, w: 0.20, h: 0.16, d: 0.20, p: P_GIFT_R },
+];
+const giftRanges = [];
+GIFTS.forEach((g, gi) => {
+  const birth = 0, start = aX.length;
+  const faces = [[0, 1, 0, g.w * g.d], [1, 0, 0, g.h * g.d], [-1, 0, 0, g.h * g.d], [0, 0, 1, g.w * g.h], [0, 0, -1, g.w * g.h]];
+  for (const [fx, fy, fz, area] of faces) {
+    const cnt = Math.round(area * 9000);
+    for (let k = 0; k < cnt; k++) {
+      let lx = (rnd() - 0.5) * g.w, ly = rnd() * g.h, lz = (rnd() - 0.5) * g.d;
+      if (fx) lx = fx * g.w / 2; if (fy) ly = g.h; if (fz) lz = fz * g.d / 2;
+      const rib = Math.abs(lx) < g.w * 0.08 || Math.abs(lz) < g.d * 0.08;
+      add(g.x + lx, GROUND + ly, g.z + lz, fx, fy, fz, birth, rib ? T_RIBBON : T_GIFT, rib ? P_GOLD : g.p);
+    }
+  }
+  giftRanges.push([start, aX.length]);
+});
+
+const N = aX.length;
+const X = Float32Array.from(aX), Y = Float32Array.from(aY), Z = Float32Array.from(aZ);
+const NX = Float32Array.from(aNX), NY = Float32Array.from(aNY), NZ = Float32Array.from(aNZ);
+const BIRTH = Float32Array.from(aB), TYPE = Uint8Array.from(aT), PAL = Uint8Array.from(aP), PH = Float32Array.from(aPH);
+const GID = new Int8Array(N).fill(-1);
+giftRanges.forEach(([a, b], gi) => GID.fill(gi, a, b));
+// Zustand je Geschenk: wird beim Überflug abgeworfen (drop), fällt und landet (landT)
+const giftState = GIFTS.map(() => ({ drop: false, dropT: 0, landT: 0, ox: 0, oz: 0, h0: 0, puffed: false }));
+
+// ---------- Zeichen ----------
+const code = s => [...s].map(c => c.charCodeAt(0));
+const R_FOL = code('.,:;=+*#%@'), R_TRUNK = code(':|#H'), R_ORN = code('.oO0'), R_GIFT = code(':=+#%'), R_RIB = code('+*#');
+const CH = []; for (let i = 0; i < 128; i++) CH.push(String.fromCharCode(i));
+const C_STAR = '*'.charCodeAt(0), C_PLUS = '+'.charCodeAt(0), C_AT = '@'.charCodeAt(0), C_HASH = '#'.charCodeAt(0),
+      C_DOT = '.'.charCodeAt(0), C_COLON = ':'.charCodeAt(0), C_DASH = '-'.charCodeAt(0), C_BAR = '|'.charCodeAt(0),
+      C_SL = '/'.charCodeAt(0), C_BS = '\\'.charCodeAt(0);
+
+// Licht kommt von links oben vorne
+const LL = Math.hypot(-0.5, 0.6, 0.65), LX = -0.5 / LL, LY = 0.6 / LL, LZ = 0.65 / LL;
+const HL = Math.hypot(LX, LY, LZ + 1), HX = LX / HL, HY = LY / HL, HZ = (LZ + 1) / HL;
+const TILT = 0.16, CT = Math.cos(TILT), ST = Math.sin(TILT), D = 5.5;
+const STAR_Y = Y1 + 0.1, STAR_R = 0.14, STAR_RI = 0.42;
+
+// ---------- Glüh-Sprites ----------
+function makeGlow(r, g, b) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(0.3, `rgba(${r},${g},${b},0.35)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c;
+}
+const GLOW = { [P_WARM]: makeGlow(255, 185, 90), [P_RED]: makeGlow(255, 70, 70), [P_BLUE]: makeGlow(90, 150, 255), [P_GOLD]: makeGlow(255, 210, 110) };
+const GLOW_WHITE = makeGlow(255, 244, 210);
+
+// ---------- Weihnachtsmann-Schlitten (Blickrichtung rechts) ----------
+// Einfarbige goldene Silhouette: Schlitten mit Weihnachtsmann, gezogen von einem Rentier.
+// Nur die Nase (@) ist rot, die Zügel (~) sind etwas dunkler.
+const SLEIGH_ART = [
+  String.raw`    o                   Y Y  `,
+  String.raw`   ###                  ###  `,
+  String.raw`  #####               #####@ `,
+  String.raw`#########~~~~~~~#######      `,
+  String.raw` #######       ## ## ##      `,
+  String.raw`'=========                   `,
+];
+const SPRITE_W = Math.max(...SLEIGH_ART.map(r => r.length)), SPRITE_H = SLEIGH_ART.length;
+const COLMAP = { S: [P_TEXT, 6], D: [P_TEXT, 3], N: [P_RED, 9] };
+const MIRROR = { '(': ')', ')': '(', '/': '\\', '\\': '/', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<' };
+function buildSprite(flip) {
+  return SLEIGH_ART.map(row => {
+    let chars = [...row.padEnd(SPRITE_W)];
+    if (flip) chars = chars.reverse().map(c => MIRROR[c] || c);
+    return chars.map(c => c === ' ' ? null : { ch: c.charCodeAt(0), col: c === '@' ? 'N' : c === '~' ? 'D' : 'S' });
+  });
+}
+const SPRITE_R = buildSprite(false), SPRITE_L = buildSprite(true);
+
+// Flugbahn in Kamerakoordinaten: von links herein (vor dem Baum), einmal ganz herum, rechts hinaus
+const SL_R = 0.95, SL_Y = 0.05, SL_SPEED = 2.4;
+const ENTRY_LEN = 4.4, ORBIT_LEN = TAU * SL_R, EXIT_LEN = 4.4;
+const SLEIGH_DUR = (ENTRY_LEN + ORBIT_LEN + EXIT_LEN) / SL_SPEED;
+function sleighPos(d) {
+  if (d < ENTRY_LEN) {
+    const q = 1 - d / ENTRY_LEN;
+    return { x: d - ENTRY_LEN, y: SL_Y + 1.3 * q * q, z: SL_R, dir: 1, orbit: -1 };
+  }
+  d -= ENTRY_LEN;
+  if (d < ORBIT_LEN) {
+    const f = d / ORBIT_LEN, a = Math.PI / 2 - f * TAU;
+    return { x: SL_R * Math.cos(a), y: SL_Y + 0.07 * Math.sin(f * TAU * 2), z: SL_R * Math.sin(a), dir: Math.sin(a) >= 0 ? 1 : -1, orbit: f };
+  }
+  d -= ORBIT_LEN;
+  const q = d / EXIT_LEN;
+  return { x: d, y: SL_Y + 1.6 * q * q, z: SL_R, dir: 1, orbit: 2 };
+}
+
+// ---------- Layout ----------
+let W, H, dpr, s, cx, cy, fs, cw, chH, cols, rows, zbuf, cellChar, cellCol, cellType, bg, subSize, titleY, titleH, subY, gridFont;
+let flakes = [], textCells = [], edgeCells = [], glitter = [], tch, tcw, tfs, titleFont, tXOff = 0, tCols = 0, tRows = 0, nameAt = [];
+const TITLE_FONT = px => `900 ${px}px "Arial Black", "Segoe UI Black", Impact, "Helvetica Neue", system-ui, sans-serif`;
+const TEXT_RAMP = code('#@%&$8B');
+let ready = false;
+function layout() {
+  // Fenster noch ohne Größe (z. B. im Hintergrund geladen): warten, bis ein resize kommt
+  if (innerWidth < 20 || innerHeight < 20) { ready = false; return; }
+  ready = true;
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Überschrift aus Zeichen. Schmal: "Frohe" (klein) / "Weihnachten," (groß) / "Name!" (mittel).
+  // Breit: "Frohe Weihnachten," / "Name!". Ohne Name entfällt Komma und Namenszeile.
+  ctx.font = TITLE_FONT(100);
+  const wOf = str => ctx.measureText(str).width / 100;        // Breite pro 1px Schriftgröße
+  const comma = NAME ? ',' : '';
+  const narrow = W < 640;
+  const tLines = [];
+  let big;
+  if (narrow) {
+    big = Math.min(W * 0.92 / wOf('Weihnachten' + comma), H * 0.08);
+    tLines.push({ text: 'Frohe', size: big * 0.74, kind: 0 }, { text: 'Weihnachten' + comma, size: big, kind: 0 });
+  } else {
+    big = Math.min(W * 0.8 / wOf('Frohe Weihnachten' + comma), H * 0.11);
+    tLines.push({ text: 'Frohe Weihnachten' + comma, size: big, kind: 0 });
+  }
+  if (NAME) {
+    const full = NAME + '!', maxW = W * (narrow ? 0.92 : 0.85), cap = big * 0.78, minPx = 26;
+    let size = Math.min(cap, maxW / wOf(full));
+    const words = full.split(' ');
+    if (size < minPx && words.length > 1) {
+      // zu lang für eine Zeile: an der Leerstelle nahe der Mitte umbrechen
+      let best = 1, bestDiff = 1e9;
+      for (let i = 1; i < words.length; i++) {
+        const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+        if (d < bestDiff) { bestDiff = d; best = i; }
+      }
+      const a = words.slice(0, best).join(' '), b = words.slice(best).join(' ');
+      size = Math.min(cap, maxW / Math.max(wOf(a), wOf(b)));
+      tLines.push({ text: a, size, kind: 1 }, { text: b, size, kind: 1 });
+    } else tLines.push({ text: full, size, kind: 1 });
+  }
+  let yAcc = 0;
+  for (const l of tLines) { l.h = l.size * (l.kind === 0 && l.size < big ? 0.92 : 1.02); l.y0 = yAcc; yAcc += l.h; }
+  titleH = yAcc;
+  subSize = Math.max(12, Math.min(22, W / (Math.max(10, SUBTITLE.length) * 0.6) * 0.8));
+  const block = titleH + subSize * 2.4;
+  const hintSpace = 26;
+  // Szene reicht von Sternspitze (~1.4 s über cy) bis Bodenrand (~1.6 s unter cy)
+  const margin = H * 0.03, gap = H * 0.012;
+  const availH = H - 2 * margin - hintSpace - block - gap;
+  s = Math.min(availH / 3.0, W / 2.6);
+  const content = 3.0 * s + gap + block;
+  const contentTop = Math.max(margin, (H - hintSpace - content) / 2);
+  cx = W / 2; cy = contentTop + 1.4 * s;
+  titleY = contentTop + 3.0 * s + gap; subY = titleY + titleH + subSize * 0.7;
+
+  fs = Math.max(6, Math.min(14, s * 2.9 / 80));
+  gridFont = `${fs}px ${FONT}`;
+  ctx.font = gridFont; cw = ctx.measureText('M').width; chH = fs;
+  cols = Math.ceil(W / cw); rows = Math.ceil(H / chH);
+  zbuf = new Float32Array(cols * rows); cellChar = new Uint8Array(cols * rows);
+  cellCol = new Uint16Array(cols * rows); cellType = new Uint8Array(cols * rows);
+
+  // Überschrift als Maske zeichnen und in Zeichenzellen abtasten
+  // Schrift-Raster etwas feiner als beim Baum, damit die Buchstaben schärfer werden
+  tfs = fs * 0.8; tcw = cw * 0.8; tch = tfs * 0.82; titleFont = `${tfs}px ${FONT}`;
+  const mc = document.createElement('canvas'); mc.width = Math.ceil(W); mc.height = Math.ceil(titleH);
+  const mx = mc.getContext('2d');
+  mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillStyle = '#fff';
+  for (const l of tLines) { mx.font = TITLE_FONT(l.size); mx.fillText(l.text, W / 2, l.y0 + l.h / 2); }
+  const md = mx.getImageData(0, 0, mc.width, mc.height).data;
+  const tcols = Math.floor(W / tcw), trows = Math.floor(titleH / tch);
+  const xOff = (W - tcols * tcw) / 2;
+  const on = new Uint8Array(tcols * trows), kindOf = new Uint8Array(trows), lineOf = new Uint8Array(trows);
+  for (let r = 0; r < trows; r++) {
+    const pyc = (r + 0.5) * tch;
+    const l = tLines.find(l => pyc >= l.y0 && pyc < l.y0 + l.h) || tLines[tLines.length - 1];
+    kindOf[r] = l.kind; lineOf[r] = tLines.indexOf(l);
+    for (let c = 0; c < tcols; c++) {
+      const px = Math.floor(xOff + (c + 0.5) * tcw), py = Math.floor(pyc);
+      if (md[(py * mc.width + px) * 4 + 3] > 85) on[r * tcols + c] = 1;
+    }
+  }
+  // Glitzer kommt immer aus der untersten goldenen Zeile ("Weihnachten") und rieselt hinter dem Namen
+  let goldLine = 0; tLines.forEach((l, i) => { if (l.kind === 0) goldLine = i; });
+  textCells = []; edgeCells = [];
+  tXOff = xOff; tCols = tcols; tRows = trows; nameAt = new Array(tcols * trows).fill(null);
+  let tr = 1;
+  for (let r = 0; r < trows; r++) for (let c = 0; c < tcols; c++) {
+    if (!on[r * tcols + c]) continue;
+    tr = (Math.imul(tr, 1664525) + 1013904223) >>> 0;
+    const ph = tr / 4294967296, kind = kindOf[r];
+    const t0_ = kind ? T_NAME : T_TITLE, dur = kind ? NAME_DUR : TITLE_DUR;
+    const cell = { x: xOff + c * tcw, y: titleY + r * tch, ph, kind, c, r,
+      birth: t0_ + (c / tcols) * dur * 0.8 + ph * dur * 0.2 };
+    textCells.push(cell);
+    if (kind === 1) nameAt[r * tcols + c] = cell;
+    if (lineOf[r] === goldLine && (r === trows - 1 || lineOf[r + 1] !== goldLine || !on[(r + 1) * tcols + c])) edgeCells.push(cell);
+  }
+  glitter = [];
+
+  bg = ctx.createRadialGradient(W / 2, H * 0.35, 0, W / 2, H * 0.35, Math.max(W, H) * 0.8);
+  bg.addColorStop(0, '#0d1630'); bg.addColorStop(0.55, '#070b1a'); bg.addColorStop(1, '#03040a');
+
+  // Schneefall (etwa doppelt so dicht wie in der ersten Version)
+  const nf = Math.round(cols * rows / 26);
+  flakes = [];
+  for (let i = 0; i < nf; i++) {
+    const big = Math.random();
+    flakes.push({ x: Math.random() * W, y: Math.random() * H, v: (12 + big * 34) * fs / 10, ph: Math.random() * TAU,
+      c: big > 0.9 ? C_STAR : big > 0.68 ? C_PLUS : C_DOT, l: 2 + ((big * 7) | 0), front: Math.random() < 0.14 });
+  }
+}
+addEventListener('resize', layout);
+layout();
+
+// ---------- Hilfsfunktionen ----------
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const SECT = TAU / 5, BX = STAR_RI * Math.cos(SECT / 2), BY = STAR_RI * Math.sin(SECT / 2);
+function starDist(u, v) {           // < 1 = innerhalb des Sterns
+  const r = Math.hypot(u, v); if (r === 0) return 0;
+  let a = ((Math.atan2(u, v) % SECT) + SECT) % SECT; if (a > SECT / 2) a = SECT - a;
+  const dx = Math.cos(a), dy = Math.sin(a);
+  return r / (-BY / ((BX - 1) * dy - BY * dx));
+}
+function put(col, row, ch, colorIdx, type, z) {
+  if (col < 0 || col >= cols || row < 0 || row >= rows) return;
+  const k = row * cols + col; if (z <= zbuf[k]) return;
+  zbuf[k] = z; cellChar[k] = ch; cellCol[k] = colorIdx; cellType[k] = type;
+}
+
+// ---------- Animation ----------
+let t0 = 0, last = 0, tOffset = reduceMotion ? T_DONE : 0, curT = 0, curAng = 0;
+let sleigh = { state: 'wait', t0: 0 };               // wait → fly → done
+let fx = [];                                         // Partikel: Glitzerspur, Funken, Schnee-Puffs, Wirbel, Sternschnuppen
+let whirl = null, starFlashT = -99, shoot = null, nextShoot = T_STARTIME + 4;
+let starX = 0, starYpx = 0, starRpx = 0;
+const BTN = { x: 0, y: 0, w: 0, h: 0 };
+let btnPressT = -99;
+
+function restart() {
+  t0 = 0; tOffset = 0; glitter = []; fx = []; whirl = null; shoot = null; nextShoot = T_STARTIME + 4; starFlashT = -99; btnPressT = -99;
+  sleigh = { state: 'wait', t0: 0 };
+  giftState.forEach(g => { g.drop = false; g.puffed = false; });
+}
+function startSleigh() { if (sleigh.state === 'wait') sleigh = { state: 'fly', t0: curT }; }
+
+function addFx(o) { if (fx.length < 1500) fx.push(o); }
+function starBurst() {
+  starFlashT = curT;
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * TAU, v = (40 + Math.random() * 170) * fs / 10;
+    addFx({ x: starX, y: starYpx, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g: 110 * fs / 10, life: 0, max: 0.8 + Math.random() * 1.1, z: 1e7, kind: 0 });
+  }
+}
+function startWhirl(x, y) {
+  whirl = { t0: curT, x, y };
+  for (let i = 0; i < 110; i++) {
+    const a = Math.random() * TAU, r = Math.random() * 12, v = (60 + Math.random() * 160) * fs / 10;
+    addFx({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.sin(a) * v + Math.cos(a) * v * 0.35, vy: Math.cos(a) * v + Math.sin(a) * v * 0.35,
+      g: 0, drag: 1.4, life: 0, max: 1.2 + Math.random() * 1.3, z: 1e7, kind: 1 });
+  }
+}
+
+function onTap(x, y) {
+  if (BTN.w && Math.abs(x - BTN.x) < BTN.w / 2 && Math.abs(y - BTN.y) < BTN.h / 2) {
+    if (curT - btnPressT > 0.5) { btnPressT = curT; setTimeout(restart, 320); }   // erst aufleuchten, dann neu
+    return;
+  }
+  if (starRpx > 0 && Math.hypot(x - starX, y - starYpx) < Math.max(26, starRpx * 1.8)) { starBurst(); return; }
+  if (curT < T_DONE) return;                                    // während der Aufbau-Animation nichts auslösen
+  if (sleigh.state === 'wait') startSleigh();
+  else if (sleigh.state === 'done') startWhirl(x, y);
+}
+cv.addEventListener('pointerdown', e => onTap(e.clientX, e.clientY));
+addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onTap(W / 2, H * 0.6); }
+  else if (e.key === 'r' || e.key === 'R') restart();
+});
+cv.setAttribute('aria-label', `Animierte Weihnachtskarte aus Textzeichen: Frohe Weihnachten${NAME ? ', ' + NAME + '!' : ''}${SUBTITLE ? ' – ' + SUBTITLE : ''}`);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!ready) { layout(); if (!ready) return; }
+  if (!t0) t0 = now;
+  const t = (now - t0) / 1000 + tOffset;
+  const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  const ang = -0.6 + t * CONFIG.spin * (reduceMotion ? 0.35 : 1);
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  curT = t; curAng = ang;
+  zbuf.fill(0); cellChar.fill(0);
+  const sc = s;
+  const settle = clamp((t - T_TREE - TREE_DUR) / 25, 0, 1);    // Schnee bleibt langsam liegen
+
+  if (sleigh.state === 'wait' && t > T_DONE + AUTO_DELAY) startSleigh();
+
+  // 1) Punktwolke drehen, projizieren, Z-Buffer
+  for (let i = 0; i < N; i++) {
+    let age = t - BIRTH[i]; if (age < 0) continue;
+    let x = X[i], y = Y[i], z = Z[i];
+    const gi = GID[i];
+    if (gi >= 0) {                      // Geschenk: erst nach Abwurf sichtbar, fällt, blitzt bei Landung
+      const g = giftState[gi]; if (!g.drop) continue;
+      x += g.ox; z += g.oz;
+      const fa = t - g.dropT;
+      if (fa < FALL_DUR) { const q = fa / FALL_DUR; y += g.h0 * (1 - q * q); }
+      age = t - g.landT;
+    }
+    const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+    const y2 = y * CT - z1 * ST, z2 = y * ST + z1 * CT;
+    const p = D / (D - z2);
+    const col = ((cx + x1 * sc * p) / cw) | 0, row = ((cy - y2 * sc * p) / chH) | 0;
+    if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+    const k = row * cols + col;
+    if (p <= zbuf[k]) continue;
+    zbuf[k] = p;
+
+    const ty = TYPE[i];
+    // Aufblitzen beim Entstehen: Kugeln und Geschenke länger, heller und mit Glühen
+    if (ty === T_ORN || ty === T_GIFT || ty === T_RIBBON) {
+      if (age >= 0 && age < 0.5) {
+        cellChar[k] = age < 0.2 ? C_AT : C_STAR; cellCol[k] = P_FLASH * LEVELS + clamp((10 - age * 14) | 0, 0, 9);
+        cellType[k] = T_FLASHG; continue;
+      }
+    } else if (age < 0.3 && ty !== T_GROUND && ty !== T_LIGHT) {
+      cellChar[k] = C_STAR; cellCol[k] = P_FLASH * LEVELS + clamp((9 - age * 30) | 0, 0, 9); cellType[k] = ty; continue;
+    }
+    const nx = NX[i], ny = NY[i], nz = NZ[i];
+    const nx1 = nx * ca + nz * sa, nz1 = -nx * sa + nz * ca;
+    const ny2 = ny * CT - nz1 * ST, nz2 = ny * ST + nz1 * CT;
+    const dif = Math.max(0, nx1 * LX + ny2 * LY + nz2 * LZ);
+    let ch, lv, pl = PAL[i];
+    switch (ty) {
+      case T_FOL: {
+        // Schneehäubchen auf den beleuchteten Zweigen, wachsen langsam (max. ~16 % der Nadeln)
+        if (dif > 0.22 && (i * 0.6180339887) % 1 < settle * 0.16) {
+          ch = PH[i] > 0.7 ? C_STAR : PH[i] > 0.35 ? C_COLON : C_DOT; pl = P_WHITE; lv = clamp((3 + dif * 6) | 0, 0, 9); break;
+        }
+        const b = clamp((0.28 + 0.72 * dif) * (0.75 + 0.45 * PH[i]), 0, 0.999);
+        lv = (b * 10) | 0; ch = R_FOL[lv]; break;
+      }
+      case T_TRUNK: { const b = clamp(0.2 + 0.8 * dif, 0, 0.999); lv = (b * 10) | 0; ch = R_TRUNK[(b * 4) | 0]; break; }
+      case T_ORN: {
+        const spec = Math.pow(Math.max(0, nx1 * HX + ny2 * HY + nz2 * HZ), 40);
+        if (spec > 0.45) { ch = C_AT; pl = P_SILVER; lv = 9; }
+        else { const b = clamp(0.15 + 0.85 * dif, 0, 0.999); lv = (b * 10) | 0; ch = R_ORN[(b * 4) | 0]; }
+        break;
+      }
+      case T_LIGHT: {
+        if (age < 0.3) {             // heller Lauflicht-Kopf beim Anbringen
+          ch = C_AT; pl = P_FLASH; lv = clamp((10 - age * 20) | 0, 0, 9); cellChar[k] = ch; cellCol[k] = pl * LEVELS + lv; cellType[k] = T_LIGHTHEAD; continue;
+        }
+        const tw = 0.5 + 0.5 * Math.sin(t * (2 + PH[i] * 3) + PH[i] * 20);
+        const after = Math.max(0, 1 - (age - 0.3) / 1.0);    // kurzes Nachglühen
+        // "Atmen": alle paar Sekunden läuft eine sanfte Helligkeitswelle von unten nach oben
+        let wave = 0;
+        const tb = t - T_BREATH0;
+        if (tb > 0) {
+          const w = (tb % BREATH_EVERY) / 1.8 * 1.3 - 0.15, u = (BIRTH[i] - T_LIGHTS) / LIGHTS_DUR;
+          wave = Math.exp(-((u - w) * (u - w)) / 0.006);
+        }
+        // Mittelweg: deutlich heller und golden mit mittlerem goldenen Schein (nicht der große weiße)
+        if (wave > 0.3) {
+          lv = clamp((6 + wave * 4) | 0, 0, 9);
+          cellChar[k] = wave > 0.75 ? C_AT : C_STAR; cellCol[k] = P_GOLD * LEVELS + lv; cellType[k] = T_LIGHTWAVE; continue;
+        }
+        lv = clamp((5 + tw * 4 + after * 3) | 0, 0, 9); ch = tw > 0.45 ? C_STAR : C_PLUS;
+        break;
+      }
+      case T_GIFT: case T_RIBBON: {
+        // Schnee sammelt sich nach der Landung langsam auf den Deckeln
+        if (ny > 0.9 && gi >= 0 && (i * 0.6180339887) % 1 < clamp(age / 18, 0, 1) * 0.45) {
+          ch = PH[i] > 0.6 ? C_STAR : C_COLON; pl = P_WHITE; lv = clamp((4 + dif * 5) | 0, 0, 9); break;
+        }
+        const b = clamp(0.15 + 0.85 * dif, 0, 0.999); lv = (b * 10) | 0;
+        ch = ty === T_GIFT ? R_GIFT[(b * 5) | 0] : R_RIB[(b * 3) | 0]; break;
+      }
+      default: { // Boden
+        // Schneedecke wird mit der Zeit heller und dichter (mehr ':' und '*', ein paar funkelnde Kristalle)
+        const tw = PH[i] > 0.97 - settle * 0.05 ? 0.5 + 0.5 * Math.sin(t * 3 + PH[i] * 50) : 0;
+        lv = clamp((1 + PH[i] * 3 + settle * 4.5 + tw * 4) | 0, 0, 9);
+        ch = tw > 0.7 ? C_STAR : PH[i] > 0.85 - settle * 0.35 ? C_STAR : PH[i] > 0.6 - settle * 0.45 ? C_COLON : C_DOT;      }
+    }
+    cellChar[k] = ch; cellCol[k] = pl * LEVELS + lv; cellType[k] = ty;
+  }
+
+  // 2) Stern an der Spitze (immer zur Kamera gedreht)
+  const sAge = t - T_STARTIME;
+  starRpx = 0;
+  const starFlash = Math.max(0, 1 - sAge, 1 - (t - starFlashT) * 1.5);
+  if (sAge > 0) {
+    const scale = sAge < 0.6 ? easeOutBack(sAge / 0.6) : 1 + 0.04 * Math.sin(t * 2.5);
+    const y2 = STAR_Y * CT, z2 = STAR_Y * ST, p = D / (D - z2);
+    starX = cx; starYpx = cy - y2 * sc * p; starRpx = STAR_R * sc * p * Math.max(0, scale);
+    const flash = starFlash;
+    const c0 = Math.max(0, ((starX - starRpx) / cw) | 0), c1 = Math.min(cols - 1, ((starX + starRpx) / cw) | 0);
+    const r0 = Math.max(0, ((starYpx - starRpx) / chH) | 0), r1 = Math.min(rows - 1, ((starYpx + starRpx) / chH) | 0);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const d = starDist(((c + 0.5) * cw - starX) / starRpx, (starYpx - (r + 0.5) * chH) / starRpx);
+      if (d > 1) continue;
+      const ch = d < 0.35 ? C_AT : d < 0.7 ? C_HASH : C_STAR;
+      const lv = clamp((9.5 - d * 4 + flash * 4 + Math.sin(t * 2.5) * 0.8) | 0, 0, 9);
+      put(c, r, ch, (flash > 0.6 ? P_FLASH : P_GOLD) * LEVELS + lv, T_STAR, 1e9);
+    }
+    // Strahlen
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.7);
+    const sc0 = (starX / cw) | 0, sr0 = (starYpx / chH) | 0;
+    const len = Math.round((starRpx * (1.1 + 0.5 * pulse + flash * 2)) / cw);
+    for (let i = 1; i <= len; i++) {
+      const lv = clamp((7 - i * 7 / len + flash * 3) | 0, 0, 9), ci = P_GOLD * LEVELS + lv;
+      const ox = Math.round(starRpx / cw) + i, oy = Math.round((starRpx / chH) * 0.9) + Math.round(i * cw / chH * 0.6);
+      put(sc0 - ox, sr0, C_DASH, ci, T_STAR, 0.5); put(sc0 + ox, sr0, C_DASH, ci, T_STAR, 0.5);
+      if (i <= len * 0.6) { put(sc0, sr0 - oy, C_BAR, ci, T_STAR, 0.5); }
+    }
+  }
+
+  // 3) Schlitten
+  if (sleigh.state === 'fly') {
+    const st = t - sleigh.t0;
+    if (st >= SLEIGH_DUR) { sleigh.state = 'done'; sleigh.doneT = t; }
+    else {
+      const P = sleighPos(st * SL_SPEED);
+      const y2 = P.y * CT - P.z * ST, z2 = P.y * ST + P.z * CT, p = D / (D - z2);
+      const px = cx + P.x * sc * p, py = cy - y2 * sc * p;
+      const spr = P.dir > 0 ? SPRITE_R : SPRITE_L;
+      const c0 = Math.round(px / cw - SPRITE_W / 2), r0 = Math.round(py / chH) - SPRITE_H + 1;
+      const dim = clamp(Math.round((p - 1) * 12), -3, 1);
+      for (let r = 0; r < SPRITE_H; r++) for (let c = 0; c < SPRITE_W; c++) {
+        const cell = spr[r][c]; if (!cell) continue;
+        const [pl, lv0] = COLMAP[cell.col];
+        put(c0 + c, r0 + r, cell.ch, pl * LEVELS + clamp(lv0 + dim, 0, 9), cell.col === 'N' ? T_NOSE : T_SLEIGH, p + 0.05);
+      }
+      // Glitzerspur hinter dem Schlitten
+      const tailX = px - P.dir * SPRITE_W * cw * 0.5, tailY = py - chH * 1.5;
+      for (let i = 0; i < 4; i++) {
+        addFx({ x: tailX + (Math.random() - 0.5) * cw * 2, y: tailY + (Math.random() - 0.5) * chH * 3,
+          vx: -P.dir * (5 + Math.random() * 15), vy: 4 + Math.random() * 12, g: 10, life: 0, max: 0.9 + Math.random() * 0.9, z: p, kind: 0 });
+      }
+      // Geschenke abwerfen: vier Abwürfe gleichmäßig verteilt während der Runde um den Baum
+      if (P.orbit >= 0 && P.orbit <= 1) {
+        giftState.forEach((g, gi) => {
+          if (g.drop || P.orbit < (gi + 0.5) / GIFTS.length) return;
+          const xw = P.x * ca - P.z * sa, zw = P.x * sa + P.z * ca;   // Kamera → Baum-Koordinaten
+          g.drop = true; g.dropT = t; g.landT = t + FALL_DUR; g.puffed = false;
+          g.ox = xw - GIFTS[gi].x; g.oz = zw - GIFTS[gi].z; g.h0 = P.y - GROUND - 0.15;
+        });
+      }
+    }
+  }
+  // Schnee-Puff bei der Landung eines Geschenks
+  giftState.forEach((g, gi) => {
+    if (!g.drop || g.puffed || t < g.landT) return;
+    g.puffed = true;
+    const gx = GIFTS[gi].x + g.ox, gz = GIFTS[gi].z + g.oz;
+    const x1 = gx * ca + gz * sa, z1 = -gx * sa + gz * ca;
+    const y2 = GROUND * CT - z1 * ST, z2 = GROUND * ST + z1 * CT, p = D / (D - z2);
+    const px = cx + x1 * sc * p, py = cy - y2 * sc * p;
+    for (let i = 0; i < 34; i++) {
+      const a = Math.PI + Math.random() * Math.PI, v = (25 + Math.random() * 70) * fs / 10;
+      addFx({ x: px + (Math.random() - 0.5) * GIFTS[gi].w * sc, y: py, vx: Math.cos(a) * v * 1.6, vy: Math.sin(a) * v, g: 140 * fs / 10,
+        life: 0, max: 0.5 + Math.random() * 0.5, z: p + 0.2, kind: 1 });
+    }
+  });
+
+  // 4) Sternschnuppen ab und zu
+  if (t > nextShoot && !shoot && !reduceMotion) {
+    const fromLeft = Math.random() < 0.5, v = W * (0.9 + Math.random() * 0.5);
+    shoot = { x: fromLeft ? W * (0.05 + Math.random() * 0.3) : W * (0.65 + Math.random() * 0.3), y: H * (0.04 + Math.random() * 0.2),
+      vx: (fromLeft ? 1 : -1) * v, vy: v * (0.25 + Math.random() * 0.2), life: 0, max: 0.55 + Math.random() * 0.3 };
+    nextShoot = t + 7 + Math.random() * 7;
+  }
+  if (shoot) {
+    shoot.life += dt; shoot.x += shoot.vx * dt; shoot.y += shoot.vy * dt;
+    if (shoot.life > shoot.max) shoot = null;
+    else {
+      put((shoot.x / cw) | 0, (shoot.y / chH) | 0, C_STAR, P_FLASH * LEVELS + 9, T_FX, 0.001);
+      for (let i = 0; i < 3; i++) addFx({ x: shoot.x - shoot.vx * dt * i / 3, y: shoot.y - shoot.vy * dt * i / 3, vx: 0, vy: 0, g: 0,
+        life: 0, max: 0.35, z: 0.001, kind: 2 });
+    }
+  }
+
+  // 5) Partikel
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const q = fx[i];
+    q.life += dt;
+    if (q.life > q.max) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; }
+    if (q.drag) { const k = Math.exp(-q.drag * dt); q.vx *= k; q.vy *= k; }
+    q.vy += (q.g || 0) * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    const f = 1 - q.life / q.max;
+    let ch, ci;
+    if (q.kind === 0) {            // goldener Glitzer
+      ch = f > 0.6 ? C_STAR : f > 0.3 ? C_PLUS : C_DOT;
+      ci = (Math.sin(t * 9 + i) > 0.7 ? P_FLASH : P_TEXT) * LEVELS + clamp((f * 10) | 0, 0, 9);
+    } else if (q.kind === 1) {     // Schnee
+      ch = f > 0.55 ? C_STAR : f > 0.25 ? C_PLUS : C_DOT; ci = P_WHITE * LEVELS + clamp((f * 10) | 0, 0, 9);
+    } else {                       // Schweif der Sternschnuppe
+      ch = f > 0.5 ? C_DASH : C_DOT; ci = P_SNOW * LEVELS + clamp((3 + f * 7) | 0, 0, 9);
+    }
+    put((q.x / cw) | 0, (q.y / chH) | 0, ch, ci, T_FX, q.z);
+  }
+
+  // 6) Schnee (bei Schneewirbel um den Tippunkt herumgewirbelt)
+  let wAmp = 0;
+  if (whirl) { const wt = (t - whirl.t0) / 3; if (wt > 1) whirl = null; else wAmp = Math.sin(Math.PI * wt); }
+  const wR = 0.32 * Math.min(W, H);
+  for (const f of flakes) {
+    if (wAmp > 0) {
+      const dx = f.x - whirl.x, dy = f.y - whirl.y, r = Math.hypot(dx, dy) || 1;
+      const k = wAmp * Math.exp(-r / wR), a = k * 5 * dt, cA = Math.cos(a), sA = Math.sin(a);
+      const push = 1 + k * 0.6 * dt;
+      f.x = whirl.x + (dx * cA - dy * sA) * push; f.y = whirl.y + (dx * sA + dy * cA) * push;
+    }
+    f.y += f.v * dt; f.x += Math.sin(t * 0.7 + f.ph) * f.v * 0.25 * dt;
+    if (f.x < -20) f.x += W + 40; else if (f.x > W + 20) f.x -= W + 40;
+    if (f.y < -40) f.y = H;
+    if (f.y > H) { f.y = -chH; f.x = Math.random() * W; }
+    const col = (f.x / cw) | 0, row = (f.y / chH) | 0;
+    if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+    const k = row * cols + col;
+    if (f.front) { zbuf[k] = 1e8; cellChar[k] = f.c; cellCol[k] = P_SNOW * LEVELS + Math.min(9, f.l + 2); cellType[k] = T_SNOW; }
+    else if (!cellChar[k]) { cellChar[k] = f.c; cellCol[k] = P_SNOW * LEVELS + f.l; cellType[k] = T_SNOW; }
+  }
+
+  // ---------- Zeichnen ----------
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // Glühen unter Lichtern und Stern
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < cellChar.length; k++) {
+    if (!cellChar[k]) continue;
+    const ty = cellType[k];
+    if (ty !== T_LIGHT && ty !== T_LIGHTHEAD && ty !== T_FLASHG && ty !== T_NOSE && ty !== T_LIGHTWAVE) continue;
+    const ci = cellCol[k], pl = (ci / LEVELS) | 0, lv = ci % LEVELS;
+    let spr, g;
+    if (ty === T_LIGHT) { spr = GLOW[pl] || GLOW[P_WARM]; g = cw * 6; ctx.globalAlpha = (lv - 4) / 5 * 0.6; }
+    else if (ty === T_NOSE) { spr = GLOW[P_RED]; g = cw * 5; ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 6); }
+    else if (ty === T_LIGHTWAVE) { spr = GLOW[P_GOLD]; g = cw * 8; ctx.globalAlpha = (lv - 5) / 4 * 0.55; }
+    else if (ty === T_LIGHTHEAD) { spr = GLOW_WHITE; g = cw * (6 + lv * 0.5); ctx.globalAlpha = 0.08 + lv / 9 * 0.4; }
+    else { spr = GLOW_WHITE; g = cw * 5; ctx.globalAlpha = lv / 9 * 0.35; }
+    ctx.drawImage(spr, (k % cols + 0.5) * cw - g / 2, (((k / cols) | 0) + 0.5) * chH - g / 2, g, g);
+  }
+  if (sAge > 0) {
+    const flash = starFlash, gs = starRpx * (5 + flash * 6);
+    ctx.globalAlpha = Math.min(1, 0.35 + 0.08 * Math.sin(t * 2.5) + flash * 0.7);
+    ctx.drawImage(GLOW[P_GOLD], starX - gs / 2, starYpx - gs / 2, gs, gs);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+
+  // Zeichenraster
+  ctx.font = gridFont; ctx.textBaseline = 'top';
+  let cur = -1;
+  for (let k = 0; k < cellChar.length; k++) {
+    const c = cellChar[k]; if (!c) continue;
+    const ci = cellCol[k]; if (ci !== cur) { ctx.fillStyle = COLORS[ci]; cur = ci; }
+    ctx.fillText(CH[c], (k % cols) * cw, ((k / cols) | 0) * chH);
+  }
+
+  // Überschrift aus Zeichen + Glitzerregen
+  drawTitle(t, dt);
+  drawTyped(t, SUBTITLE, subSize, subY, T_SUB, SUB_DT, '400', '#c9d6f2', 'rgba(140,170,255,0.45)', t >= T_SUB && t < T_DONE + 1.5);
+  // Hinweis, falls noch niemand getippt hat
+  const tHint = T_DONE + HINT_DELAY;
+  if (sleigh.state === 'wait' && t > tHint) {
+    ctx.globalAlpha = Math.min(1, (t - tHint) / 1.2) * (0.7 + 0.3 * Math.sin(t * 3));
+    ctx.font = `${Math.max(12, Math.min(17, W / 32))}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.shadowColor = 'rgba(255,185,70,0.6)'; ctx.shadowBlur = 10; ctx.fillStyle = '#f5cf73';
+    ctx.fillText('Sieht noch leer aus? Tippe auf den Bildschirm', W / 2, H - 20);
+    ctx.shadowBlur = 0; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  }
+  drawOrnamentButton(t);
+}
+
+// Neustart-Knopf: Christbaumkugel aus Zeichen, hängt oben rechts an einem Faden und pendelt.
+// Erscheint erst, wenn der Schlitten durch ist; antippen → kurz aufleuchten → Neustart.
+const ORN_ART = ['  |  ', '  |  ', '  |  ', ' ,#, ', '(@@@)', '(@@@)', " '-' "];
+function drawOrnamentButton(t) {
+  BTN.w = 0;
+  if (sleigh.state !== 'done') return;
+  const age = t - sleigh.doneT - 1.2; if (age < 0) return;
+  const fsO = Math.max(10, Math.min(16, fs * 1.4)), cwO = fsO * 0.6;
+  const drop = Math.min(1, age / 0.9), ease = 1 - Math.pow(1 - drop, 3);
+  const px = W - cwO * 4.5, top = -fsO * ORN_ART.length * (1 - ease);       // gleitet von oben herein
+  const swing = 0.07 * Math.sin(t * 1.7) * (0.6 + 0.4 * ease);
+  const pressed = t - btnPressT < 0.35;
+  ctx.font = `${fsO}px ${FONT}`; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+  ORN_ART.forEach((row, r) => {
+    const dx = Math.sin(swing) * (r + 0.5) * fsO;
+    [...row].forEach((ch, c) => {
+      if (ch === ' ') return;
+      let ci;
+      if (ch === '|') ci = P_THREAD * LEVELS + 5;
+      else if (ch === '#' || ch === ',') ci = P_GOLD * LEVELS + 7;
+      else if (r === 4 && c === 1) ci = P_WHITE * LEVELS + 9;                // Glanzpunkt
+      else ci = (pressed ? P_FLASH : P_CANDY) * LEVELS + (pressed ? 9 : 7);
+      ctx.fillStyle = COLORS[ci];
+      ctx.fillText(ch, px + (c - 2) * cwO + dx, top + r * fsO);
+    });
+  });
+  // Glühen um die Kugel, beim Antippen kräftig
+  const bx = px + Math.sin(swing) * 5 * fsO, by = top + 5 * fsO, g = fsO * (pressed ? 9 : 5);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = pressed ? 0.9 : 0.18 + 0.06 * Math.sin(t * 2);
+  ctx.drawImage(pressed ? GLOW_WHITE : GLOW[P_RED], bx - g / 2, by - g / 2, g, g);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  BTN.x = bx; BTN.y = by; BTN.w = Math.max(48, cwO * 8); BTN.h = Math.max(48, fsO * 4);
+}
+
+function drawTitle(t, dt) {
+  if (t < T_TITLE) return;
+  // weiches Leuchten hinter der Schrift
+  const shown = clamp((t - T_TITLE) / TITLE_DUR, 0, 1);
+  ctx.globalCompositeOperation = 'lighter';
+  // Achtung: negative Werte ignoriert der Browser (dann volle Deckkraft) → daher nach unten begrenzen
+  ctx.globalAlpha = Math.max(0, shown * (0.22 + 0.04 * Math.sin(t * 1.5)));
+  const gw = W * 0.95, gh = titleH * 2.2;
+  ctx.drawImage(GLOW[P_GOLD], (W - gw) / 2, titleY + titleH / 2 - gh / 2, gw, gh);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+
+  ctx.font = titleFont; ctx.textBaseline = 'top';
+  let cur = -1;
+  const setCol = ci => { if (ci !== cur) { ctx.fillStyle = COLORS[ci]; cur = ci; } };
+  // Reihenfolge: goldene Schrift → Glitzerregen → Name (Glitzer rieselt hinter dem Namen)
+  const drawCell = c => {
+    const age = t - c.birth; if (age < 0) return;
+    let ch, ci;
+    if (age < 0.35) { ch = age < 0.15 ? C_AT : C_STAR; ci = P_FLASH * LEVELS + clamp((10 - age * 20) | 0, 0, 9); }
+    else if (c.kind === 1 && nameStyle === 'rot') {
+      // Rot mit sanfter Welle und goldenem Funkeln
+      const wave = Math.sin(t * 1.8 - c.x * 0.01 + c.ph * 2);
+      if (Math.sin(t * 4 + c.ph * 97) > 0.985) { ch = C_STAR; ci = P_FLASH * LEVELS + 9; }
+      else { ch = TEXT_RAMP[(c.ph * TEXT_RAMP.length) | 0]; ci = P_CANDY * LEVELS + clamp((7 + wave * 2) | 0, 0, 9); }
+    }
+    else if (c.kind === 1 && nameStyle === 'zucker') {
+      // Zuckerstange: breite schräge Streifen (ca. 4 Zeichen weiß, 3 rot), die langsam wandern
+      const ph = ((c.c + c.r * 0.9) / 7 - t * 0.35) % 1, white = (ph + 1) % 1 < 0.58;
+      ch = TEXT_RAMP[(c.ph * TEXT_RAMP.length) | 0];
+      ci = (white ? P_WHITE : P_CANDY) * LEVELS + (white ? 8 : 9);
+      if (Math.sin(t * 5 + c.ph * 97) > 0.99) { ch = C_STAR; ci = P_FLASH * LEVELS + 9; }
+    } else if (c.kind === 1) {
+      // Schneeweiß mit sanfter Welle und bläulichem Funkeln
+      const wave = Math.sin(t * 1.8 - c.x * 0.01 + c.ph * 2);
+      if (Math.sin(t * 4 + c.ph * 97) > 0.98) { ch = C_STAR; ci = P_ICE * LEVELS + 9; }
+      else { ch = TEXT_RAMP[(c.ph * TEXT_RAMP.length) | 0]; ci = P_WHITE * LEVELS + clamp((7 + wave * 2) | 0, 0, 9); }
+    } else {
+      // Gold: Schimmer-Welle von links nach rechts + vereinzeltes Funkeln
+      const wave = Math.sin(t * 2.2 - c.x * 0.012 + c.ph * 2.5);
+      if (Math.sin(t * 5 + c.ph * 97) > 0.985) { ch = C_STAR; ci = P_FLASH * LEVELS + 9; }
+      else { ch = TEXT_RAMP[(c.ph * TEXT_RAMP.length) | 0]; ci = P_TEXT * LEVELS + clamp((7 + wave * 2.6) | 0, 0, 9); }
+    }
+    setCol(ci); ctx.fillText(CH[ch], c.x, c.y);
+  };
+  for (const c of textCells) if (c.kind === 0) drawCell(c);
+
+  // Glitzerregen aus der Unterkante von "Weihnachten"
+  if (dt > 0) {
+    const rate = Math.min(140, edgeCells.length * 0.35) * dt;
+    let n = Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+    while (n-- > 0 && glitter.length < 600) {
+      const c = edgeCells[(Math.random() * edgeCells.length) | 0];
+      if (!c || t - c.birth < 0.2) continue;
+      glitter.push({ x: c.x, y: c.y + tch, vy: 8 + Math.random() * 22, vx: (Math.random() - 0.5) * 6,
+        life: 0, max: 1.1 + Math.random() * 1.6, ph: Math.random() * TAU });
+    }
+  }
+  for (let i = glitter.length - 1; i >= 0; i--) {
+    const p = glitter[i];
+    p.life += dt; p.vy += 38 * dt; p.y += p.vy * dt; p.x += p.vx * dt;
+    if (p.life > p.max || p.y > H) { glitter[i] = glitter[glitter.length - 1]; glitter.pop(); continue; }
+    const f = 1 - p.life / p.max;
+    const tw = Math.sin(t * 9 + p.ph * 7);
+    const ch = f > 0.6 ? C_STAR : f > 0.3 ? C_PLUS : C_DOT;
+    const ci = (tw > 0.8 ? P_FLASH : P_TEXT) * LEVELS + clamp((f * 10) | 0, 0, 9);
+    // am Titel-Raster ausrichten; Zellen, in denen schon ein Namensbuchstabe steht, bleiben frei (verdeckt)
+    const gc = Math.round((p.x - tXOff) / tcw), gr = Math.round((p.y - titleY) / tch);
+    if (gr >= 0 && gr < tRows && gc >= 0 && gc < tCols) { const nc = nameAt[gr * tCols + gc]; if (nc && t >= nc.birth) continue; }
+    setCol(ci);
+    ctx.fillText(CH[ch], tXOff + gc * tcw, titleY + gr * tch);
+  }
+  for (const c of textCells) if (c.kind === 1) drawCell(c);
+}
+
+function drawTyped(t, str, size, y, tStart, step, weight, color, glow, cursor) {
+  const n = Math.floor((t - tStart) / step) + 1;
+  if (n <= 0) return;
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.textBaseline = 'top';
+  const w = ctx.measureText('M').width, x0 = (W - w * str.length) / 2;
+  ctx.shadowColor = glow; ctx.shadowBlur = size * 0.45;
+  const m = Math.min(n, str.length);
+  for (let i = 0; i < m; i++) {
+    const age = t - (tStart + i * step);
+    ctx.fillStyle = age < 0.18 ? '#fffbe8' : color;
+    ctx.fillText(str[i], x0 + i * w, y);
+  }
+  if (cursor && Math.floor(t * 2.5) % 2 === 0) { ctx.fillStyle = color; ctx.fillText('_', x0 + m * w, y); }
+  ctx.shadowBlur = 0;
+}
+
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
