@@ -4,73 +4,93 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070f">
+<meta name="color-scheme" content="dark">
 <title>Weihnachtskarte erstellen</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="Erstelle eine animierte Weihnachtskarte mit Namen und verschicke sie als Link.">
+<meta name="description" content="Erstelle eine animierte Weihnachtskarte aus Textzeichen und verschicke sie als Link.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Weihnachtskarte erstellen">
-<meta property="og:description" content="Erstelle eine animierte Weihnachtskarte mit Namen und verschicke sie als Link.">
+<meta property="og:description" content="Erstelle eine animierte Weihnachtskarte aus Textzeichen und verschicke sie als Link.">
 <meta property="og:image" content="https://lw-ventures.github.io/weihnachtskarte/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <style>
+  /* Eine Akzentfarbe (Gold), dunkles Thema wie die Karte, eckige Formen mit Sucher-Ecken statt Rundungen */
   :root {
-    --bg: #05070f; --panel: rgba(13, 20, 42, 0.72); --line: #1e2a4d; --line-hi: #34477d;
-    --text: #e2e8f7; --muted: #9aa6c4; --gold: #f5cf73; --gold-dim: #b8913d; --red: #ef3b4d;
+    --bg: #05070f; --panel: #0a1022; --panel-hi: #0e1630; --line: #1d2849; --line-hi: #33457a;
+    --text: #e4e9f6; --muted: #9ba7c5; --faint: #7f8bab; --gold: #f2cb6c; --gold-dim: #a8843a; --red: #ef4757;
     --mono: "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; min-height: 100vh; color: var(--text); font: 15px/1.55 var(--mono);
-    background: radial-gradient(ellipse 90% 60% at 50% 0%, #0f1a38 0%, #070b1a 55%, #03040a 100%) fixed, var(--bg);
+    margin: 0; min-height: 100dvh; color: var(--text); font: 15px/1.55 var(--mono);
+    background: radial-gradient(ellipse 80% 55% at 70% 0%, #0f1a38 0%, #070b1a 55%, #03040a 100%) fixed, var(--bg);
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   }
-  main {
-    max-width: 1000px; margin: 0 auto; padding: 40px 20px 56px;
-    display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 48px; align-items: start;
-  }
-  header { grid-column: 1 / -1; }
-  h1 { margin: 0; font-size: clamp(24px, 4.5vw, 34px); line-height: 1.15; color: var(--gold); font-weight: 700; letter-spacing: 0.01em; }
-  h1 span { color: var(--text); }
-  .lead { margin: 10px 0 0; color: var(--muted); max-width: 52ch; }
+  .skip { position: absolute; left: 12px; top: -48px; padding: 8px 12px; background: var(--gold); color: #1a1405; z-index: 2; }
+  .skip:focus-visible { top: 12px; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 
-  form { display: grid; gap: 26px; }
-  .field { display: grid; gap: 8px; }
-  label, .label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
-  .row { display: flex; align-items: center; gap: 10px; }
+  main {
+    max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 56px) 20px 64px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: clamp(32px, 5vw, 64px); align-items: start;
+  }
+  header { grid-column: 1 / -1; display: grid; gap: 10px; }
+  h1 { margin: 0; font-size: clamp(26px, 4.2vw, 40px); line-height: 1.1; font-weight: 700; color: var(--gold); text-wrap: balance; }
+  h1 span { color: var(--text); }
+  .lead { margin: 0; color: var(--muted); max-width: 56ch; text-wrap: pretty; }
+
+  form { display: grid; gap: 34px; min-width: 0; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+  legend, .label { padding: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+  legend small, .label small { font-weight: 400; color: var(--faint); margin-left: 6px; }
+  .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .prefix { color: var(--muted); white-space: nowrap; }
   input[type=text] {
-    width: 100%; padding: 12px 14px; font: 16px var(--mono); color: var(--text);
-    background: rgba(5, 8, 20, 0.7); border: 1px solid var(--line); border-radius: 8px; outline: none;
-    transition: border-color .15s ease, box-shadow .15s ease;
+    width: 100%; min-width: 0; padding: 12px 14px; font: 16px var(--mono); color: var(--text);
+    background: rgba(5, 8, 20, 0.75); border: 1px solid var(--line); border-radius: 2px;
+    transition: border-color .15s ease, background-color .15s ease;
   }
-  input[type=text]::placeholder { color: #8390b5; }
-  input[type=text]:focus { border-color: var(--gold-dim); box-shadow: 0 0 0 3px rgba(245, 207, 115, 0.12); }
-  .help { font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  input[type=text]::placeholder { color: var(--faint); }
+  input[type=text]:hover { border-color: var(--line-hi); }
+  input[type=text]:focus-visible { outline: none; border-color: var(--gold); background: rgba(5, 8, 20, 0.95); }
+  .help { font-size: 13px; color: var(--muted); min-height: 1.5em; overflow-wrap: anywhere; }
   .help.warn { color: #f0b46a; }
-  .count { margin-left: auto; font-size: 12px; color: #8a97b8; }
+  .count { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
 
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; }
-  .seg button {
-    font: 14px var(--mono); color: var(--muted); background: transparent; border: 0; padding: 9px 16px; cursor: pointer;
-    transition: background .15s ease, color .15s ease;
+  /* Auswahlkacheln: ganze Kachel ist Klickfläche, gewählte Kachel bekommt goldene Sucher-Ecken */
+  .opts { display: grid; gap: 10px; }
+  .motifs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .opt {
+    position: relative; display: grid; gap: 8px; justify-items: center; align-content: center; padding: 16px 8px 12px;
+    cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 2px;
+    transition: border-color .15s ease, background-color .15s ease, transform .15s var(--ease);
   }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button[aria-pressed=true] { background: rgba(245, 207, 115, 0.14); color: var(--gold); }
-
-  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .style {
-    position: relative; display: grid; gap: 6px; justify-items: center; padding: 14px 8px 12px; cursor: pointer;
-    text-transform: none; letter-spacing: normal;
-    border: 1px solid var(--line); border-radius: 10px; background: rgba(5, 8, 20, 0.5);
-    transition: border-color .15s ease, transform .15s ease;
+  .opt::after {
+    content: ""; position: absolute; inset: -5px; pointer-events: none; opacity: 0; transition: opacity .2s ease;
+    --c: var(--gold); --l: 12px; --w: 2px;
+    background:
+      linear-gradient(var(--c) 0 0) top left / var(--l) var(--w), linear-gradient(var(--c) 0 0) top left / var(--w) var(--l),
+      linear-gradient(var(--c) 0 0) top right / var(--l) var(--w), linear-gradient(var(--c) 0 0) top right / var(--w) var(--l),
+      linear-gradient(var(--c) 0 0) bottom left / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom left / var(--w) var(--l),
+      linear-gradient(var(--c) 0 0) bottom right / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom right / var(--w) var(--l);
+    background-repeat: no-repeat;
   }
-  .style:hover { border-color: var(--line-hi); }
-  .style:active { transform: scale(0.98); }
-  .style input { position: absolute; opacity: 0; pointer-events: none; }
-  .style:has(input:checked) { border-color: var(--gold-dim); background: rgba(245, 207, 115, 0.07); }
-  .style:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(245, 207, 115, 0.25); }
+  .opt:hover { border-color: var(--line-hi); background: var(--panel-hi); }
+  .opt:active { transform: scale(0.98); }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt:has(input:checked) { border-color: var(--gold-dim); background: var(--panel-hi); }
+  .opt:has(input:checked)::after { opacity: 1; }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 7px; }
+  .opt small { font-size: 13px; color: var(--muted); }
+  .opt:has(input:checked) small { color: var(--text); }
+  .art { margin: 0; font: 11px/1.15 var(--mono); color: var(--gold); white-space: pre; }
+  .art .s { color: #c8d6f2; } .art .g { color: #63c27e; } .art .r { color: var(--red); } .art .b { color: #6b7fae; }
   .sample { font: 900 24px "Arial Black", "Segoe UI Black", Impact, sans-serif; line-height: 1.1; }
   .sample.zucker {
     background: repeating-linear-gradient(-55deg, #f2f5fb 0 7px, var(--red) 7px 12px);
@@ -78,60 +98,101 @@
   }
   .sample.rot { color: var(--red); }
   .sample.weiss { color: #f2f5fb; }
-  .style small { font-size: 12px; color: var(--muted); }
 
-  .result { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-  .result input[type=text] { font-size: 13px; color: var(--muted); }
+  /* Segment-Schalter (Verbform, Darstellung, Vorschaugröße): genau eine Option aktiv */
+  .seg { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--line); border-radius: 2px; width: max-content; max-width: 100%; }
+  .seg label, .seg button {
+    position: relative; display: block; font: 14px var(--mono); color: var(--muted); background: transparent; border: 0;
+    padding: 9px 16px; cursor: pointer; transition: background-color .15s ease, color .15s ease; white-space: nowrap;
+  }
+  .seg > * + * { border-left: 1px solid var(--line); }
+  .seg label:hover, .seg button:hover { color: var(--text); background: var(--panel-hi); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked), .seg button[aria-pressed=true] { background: rgba(242, 203, 108, 0.14); color: var(--gold); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; color: var(--text); font-size: 14px; }
+  .check input { accent-color: var(--gold); width: 18px; height: 18px; margin: 2px 0 0; flex: none; cursor: pointer; }
+  .check span small { display: block; color: var(--muted); font-size: 13px; }
+
+  .result { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); }
+  .result input[type=text] { font-size: 13px; color: var(--muted); text-overflow: ellipsis; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .btn {
-    font: 14px var(--mono); padding: 10px 16px; border-radius: 8px; cursor: pointer; text-decoration: none;
+    font: 14px var(--mono); padding: 10px 16px; border-radius: 2px; cursor: pointer; text-decoration: none; white-space: nowrap;
     border: 1px solid var(--line-hi); background: transparent; color: var(--text);
-    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+    transition: background-color .15s ease, border-color .15s ease, transform .1s var(--ease);
   }
-  .btn:hover { border-color: var(--gold-dim); }
-  .btn:active { transform: scale(0.97); }
+  .btn:hover { border-color: var(--gold-dim); background: var(--panel-hi); }
+  .btn:active { transform: translateY(1px); }
   .btn.primary { background: var(--gold); border-color: var(--gold); color: #1a1405; font-weight: 700; }
-  .btn.primary:hover { background: #ffdc85; }
-  .btn[hidden] { display: none; }
-  .tip { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+  .btn.primary:hover { background: #ffd986; }
+  .tip { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+  [hidden] { display: none !important; }
 
-  .preview { position: sticky; top: 24px; display: grid; gap: 12px; justify-items: center; }
-  .phone {
-    width: 300px; height: 620px; border-radius: 34px; padding: 10px; background: #0b0f1c;
-    border: 1px solid #222c4a; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255,255,255,0.03);
-  }
-  .screen { width: 100%; height: 100%; border-radius: 26px; overflow: hidden; position: relative; background: var(--bg); }
-  .screen iframe { position: absolute; top: 0; left: 0; width: 375px; height: 750px; border: 0; transform-origin: 0 0; transform: scale(0.7467); }
+  /* Vorschau: Handy (hochkant) oder Fernseher (16:9), iframe wird per JS passend skaliert */
+  .preview { position: sticky; top: 24px; display: grid; gap: 14px; min-width: 0; }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .frame { position: relative; width: 100%; overflow: hidden; background: var(--bg); border: 1px solid #222c4a; }
+  .frame.phone { aspect-ratio: 375 / 760; max-width: 340px; justify-self: center; border-radius: 28px; outline: 10px solid #0b0f1c; outline-offset: -1px; margin: 10px 0; }
+  .frame.tv { aspect-ratio: 16 / 9; border-radius: 2px; box-shadow: 0 0 0 6px #0b0f1c, 0 24px 60px rgba(0, 0, 0, 0.5); margin: 6px 0 12px; }
+  .frame iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; }
   .preview .help { text-align: center; }
 
-  @media (max-width: 840px) {
-    main { grid-template-columns: 1fr; gap: 32px; padding-top: 28px; }
+  @media (max-width: 880px) {
+    main { grid-template-columns: minmax(0, 1fr); }
     .preview { position: static; }
   }
-  @media (max-width: 380px) {
-    .phone { width: 270px; height: 558px; }
-    .screen iframe { transform: scale(0.672); }
+  @media (max-width: 480px) {
+    .motifs, .colors { gap: 8px; }
+    .art { font-size: 9px; }
+    .row.name { flex-wrap: wrap; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
+<a class="skip" href="#f">Zum Formular springen</a>
 <main>
   <header>
     <h1>Weihnachtskarte <span>erstellen</span></h1>
-    <p class="lead">Namen eintragen, Farbe wählen, Link kopieren. Den Link kannst du verschicken oder auf einen NFC-Tag schreiben.</p>
+    <p class="lead">Motiv wählen, Namen eintragen, Link kopieren. Den Link kannst du verschicken, auf einen NFC-Tag schreiben oder am Fernseher öffnen.</p>
   </header>
 
   <form id="f" autocomplete="off" onsubmit="return false">
-    <div class="field">
-      <div class="row"><label for="an">Für wen?</label><span class="count" id="anCount"></span></div>
-      <div class="row"><span class="prefix">Frohe Weihnachten,</span><input type="text" id="an" maxlength="40" placeholder="Oma und Opa"></div>
-      <div class="help" id="anHelp">Leer lassen für eine Karte ohne Namen.</div>
+    <fieldset>
+      <legend>Motiv</legend>
+      <div class="opts motifs">
+        <label class="opt"><input type="radio" name="motiv" value="baum" checked>
+<pre class="art" aria-hidden="true">   <span class="s">*</span>
+  <span class="g">/#\</span>
+ <span class="g">/#</span><span class="r">o</span><span class="g">#\</span>
+<span class="g">/#####\</span>
+   <span class="b">|</span></pre><small>Tannenbaum</small></label>
+        <label class="opt"><input type="radio" name="motiv" value="kugel">
+<pre class="art" aria-hidden="true"><span class="b">  .---.</span>
+<span class="b"> /</span><span class="s"> . * </span><span class="b">\</span>
+<span class="b">|</span> <span class="r">/\</span><span class="g">^</span><span class="r">/\</span><span class="b">|</span>
+<span class="b"> \</span><span class="s">_____</span><span class="b">/</span>
+  [===]</pre><small>Schneekugel</small></label>
+        <label class="opt"><input type="radio" name="motiv" value="fenster">
+<pre class="art" aria-hidden="true"><span class="b">+---+---+</span>
+<span class="b">|</span><span class="s">* .</span><span class="b">|</span><span class="s"> ) </span><span class="b">|</span>
+<span class="b">+---+---+</span>
+<span class="b">|</span><span class="g">^ ^</span><span class="b">|</span><span class="g">^^ </span><span class="b">|</span>
+<span class="b">+---+---+</span></pre><small>Winterfenster</small></label>
+      </div>
+    </fieldset>
+
+    <div class="field" style="display:grid;gap:10px">
+      <div class="row"><label class="label" for="an">Für wen?</label><span class="count" id="anCount"></span></div>
+      <div class="row name"><span class="prefix">Frohe Weihnachten,</span><input type="text" id="an" name="an" maxlength="40" placeholder="Oma und Opa…" spellcheck="false" autocomplete="off"></div>
+      <div class="help" id="anHelp" aria-live="polite">Leer lassen für eine Karte ohne Namen.</div>
     </div>
 
-    <div class="field">
-      <div class="row"><label for="von">Von wem?</label><span class="count" id="vonCount"></span></div>
-      <input type="text" id="von" maxlength="40" placeholder="z. B. Anna und Ben">
+    <div class="field" style="display:grid;gap:10px">
+      <div class="row"><label class="label" for="von">Von wem?</label><span class="count" id="vonCount"></span></div>
+      <input type="text" id="von" name="von" maxlength="40" placeholder="z.&nbsp;B. Anna und Ben…" spellcheck="false" autocomplete="off">
       <div class="row" id="numRow">
         <div class="seg" role="group" aria-label="Verbform">
           <button type="button" data-n="1" aria-pressed="false">wünscht</button>
@@ -141,31 +202,50 @@
       </div>
     </div>
 
-    <div class="field">
-      <span class="label" id="styleLabel">Farbe des Namens</span>
-      <div class="styles" role="radiogroup" aria-labelledby="styleLabel">
-        <label class="style"><input type="radio" name="stil" value="zucker" checked><span class="sample zucker">Tim</span><small>Zuckerstange</small></label>
-        <label class="style"><input type="radio" name="stil" value="rot"><span class="sample rot">Tim</span><small>Rot</small></label>
-        <label class="style"><input type="radio" name="stil" value="weiss"><span class="sample weiss">Tim</span><small>Weiß</small></label>
+    <fieldset>
+      <legend>Farbe des Namens</legend>
+      <div class="opts colors">
+        <label class="opt"><input type="radio" name="stil" value="zucker" checked><span class="sample zucker">Tim</span><small>Zuckerstange</small></label>
+        <label class="opt"><input type="radio" name="stil" value="rot"><span class="sample rot">Tim</span><small>Rot</small></label>
+        <label class="opt"><input type="radio" name="stil" value="weiss"><span class="sample weiss">Tim</span><small>Weiß</small></label>
       </div>
-    </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Darstellung</legend>
+      <div class="seg">
+        <label><input type="radio" name="fein" value="0" checked>Normal</label>
+        <label><input type="radio" name="fein" value="1">Fein</label>
+      </div>
+      <div class="help" id="feinHelp"></div>
+      <label class="check" id="tvRow" hidden><input type="checkbox" id="tv" name="tv">
+        <span>Fernsehmodus<small>Keine Hinweise im Bild, ideal als ruhiger Hintergrund.</small></span></label>
+    </fieldset>
 
     <div class="result">
-      <span class="label">Dein Link</span>
-      <input type="text" id="link" readonly aria-label="Link zur Karte">
+      <label class="label" for="link">Dein Link</label>
+      <input type="text" id="link" name="link" readonly spellcheck="false">
       <div class="actions">
         <button type="button" class="btn primary" id="copy">Link kopieren</button>
         <button type="button" class="btn" id="share" hidden>Teilen</button>
         <a class="btn" id="open" target="_blank" rel="noopener">Karte öffnen</a>
       </div>
+      <span class="help" id="copyStatus" aria-live="polite" style="min-height:0"></span>
       <p class="tip">NFC: Den kopierten Link mit einer NFC-App (z.&nbsp;B. „NFC Tools“) als URL auf den Tag schreiben.</p>
     </div>
   </form>
 
   <aside class="preview" aria-label="Vorschau">
-    <div class="phone"><div class="screen"><iframe id="pv" title="Vorschau der Karte"></iframe></div></div>
-    <button type="button" class="btn" id="replay">Vorschau neu abspielen</button>
-    <div class="help">Die Karte baut sich ca. 12 Sekunden lang auf.</div>
+    <div class="preview-head">
+      <span class="label">Vorschau</span>
+      <div class="seg" role="group" aria-label="Vorschaugröße">
+        <button type="button" data-view="phone" aria-pressed="true">Handy</button>
+        <button type="button" data-view="tv" aria-pressed="false">Fernseher</button>
+      </div>
+    </div>
+    <div class="frame phone" id="frame"><iframe id="pv" title="Vorschau der Karte"></iframe></div>
+    <button type="button" class="btn" id="replay">Vorschau neu starten</button>
+    <div class="help" id="replayHelp"></div>
   </aside>
 </main>
 
@@ -178,6 +258,7 @@ const MAX = 32, LONG = 16;
 const clean = s => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} .,'&+\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX).trim();
 const guessPlural = s => /(^|\s)(und|&|\+)(\s|$)|,/i.test(s);
 const cardUrl = new URL('./', location.href);            // Karte liegt im selben Ordner (index.html)
+const ENDLESS = ['kugel', 'fenster'];                    // laufen endlos → Fernsehmodus sinnvoll
 
 let n = 2, nTouched = false, timer = 0;
 
@@ -186,12 +267,23 @@ function encode(obj) {
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+const picked = name => document.querySelector(`input[name=${name}]:checked`).value;
 
 function state() {
   const an = clean($('an').value), von = clean($('von').value);
-  const stil = document.querySelector('input[name=stil]:checked').value;
-  return { an, von, stil, n };
+  const s = { an, von, stil: picked('stil'), n };
+  const motiv = picked('motiv');
+  if (motiv !== 'baum') s.motiv = motiv;                      // Standard (Baum) bleibt aus dem Link raus
+  if (ENDLESS.includes(motiv) && $('tv').checked) s.tv = 1;
+  if (picked('fein') === '1') s.fein = 1;
+  return s;
 }
+
+const MOTIV_HELP = {
+  baum: 'Der Baum baut sich ca. 12 Sekunden lang auf, dann kommt der Schlitten.',
+  kugel: 'Läuft endlos, es schneit ruhig. Tippen schüttelt die Kugel, F = Vollbild.',
+  fenster: 'Läuft endlos. Draußen schneit es, etwa einmal pro Minute fliegt der Schlitten vorbei. F = Vollbild.',
+};
 
 function update(reloadPreview = true) {
   const rawAn = $('an').value, rawVon = $('von').value;
@@ -199,9 +291,14 @@ function update(reloadPreview = true) {
 
   // Verbform automatisch vorschlagen, bis man sie selbst anklickt
   if (!nTouched && s.von) { n = guessPlural(s.von) ? 2 : 1; s.n = n; }
-  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === n)));
+  document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === n)));
   $('numRow').style.display = s.von ? '' : 'none';
   $('vonHelp').textContent = s.von ? `→ „${n === 2 ? 'wünschen' : 'wünscht'} ${s.von}“` : '';
+
+  const motiv = s.motiv || 'baum';
+  $('tvRow').hidden = !ENDLESS.includes(motiv);
+  $('replayHelp').textContent = MOTIV_HELP[motiv];
+  $('feinHelp').textContent = s.fein ? 'Kleinere Zeichen, mehr Details. Braucht mehr Rechenleistung, auf schwachen Fernsehern ggf. ruckelig.' : 'Gut lesbar und läuft auf jedem Gerät flüssig.';
 
   // Hinweise
   $('anCount').textContent = rawAn ? `${s.an.length}/${MAX}` : '';
@@ -219,21 +316,37 @@ function update(reloadPreview = true) {
   $('link').value = url.href;
   $('open').href = url.href;
 
-  if (reloadPreview) { clearTimeout(timer); timer = setTimeout(() => { $('pv').src = url.href; }, 700); }
+  if (reloadPreview) { clearTimeout(timer); timer = setTimeout(() => { $('pv').src = url.href; }, 600); }
 }
+
+// Vorschau-Rahmen: iframe in "echter" Größe rendern und herunterskalieren
+const VIEW = { phone: [375, 760], tv: [1280, 720] };
+let view = 'phone';
+function fit() {
+  const fr = $('frame'), [w, h] = VIEW[view], k = fr.clientWidth / w;
+  const f = $('pv'); f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${k})`;
+}
+new ResizeObserver(fit).observe($('frame'));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  $('frame').className = 'frame ' + view; fit();
+  $('pv').src = $('link').value;                                   // neu laden, damit die Karte das neue Format nutzt
+}));
 
 $('an').addEventListener('input', () => update());
 $('von').addEventListener('input', () => update());
-document.querySelectorAll('input[name=stil]').forEach(r => r.addEventListener('change', () => update()));
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { n = +b.dataset.n; nTouched = true; update(); }));
+document.querySelectorAll('input[name=stil], input[name=motiv], input[name=fein]').forEach(r => r.addEventListener('change', () => update()));
+$('tv').addEventListener('change', () => update());
+document.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { n = +b.dataset.n; nTouched = true; update(); }));
 $('replay').addEventListener('click', () => { $('pv').src = $('link').value; });
 
 $('copy').addEventListener('click', async () => {
   const btn = $('copy'), link = $('link').value;
   try { await navigator.clipboard.writeText(link); }
   catch (e) { $('link').select(); document.execCommand('copy'); }
-  btn.textContent = 'Kopiert ✓';
-  setTimeout(() => { btn.textContent = 'Link kopieren'; }, 1600);
+  btn.textContent = 'Kopiert ✓'; $('copyStatus').textContent = 'Link ist in der Zwischenablage.';
+  setTimeout(() => { btn.textContent = 'Link kopieren'; $('copyStatus').textContent = ''; }, 1800);
 });
 
 if (navigator.share) {
@@ -245,6 +358,7 @@ if (navigator.share) {
 }
 
 update(false);
+fit();
 $('pv').src = $('link').value;
 })();
 </script>

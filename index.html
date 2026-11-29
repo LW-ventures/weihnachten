@@ -38,7 +38,7 @@ function cleanName(s) {
 }
 function readParams() {
   const q = new URLSearchParams(location.search);
-  let o = { an: q.get('an'), von: q.get('von'), stil: q.get('stil'), n: q.get('n') };
+  let o = { an: q.get('an'), von: q.get('von'), stil: q.get('stil'), n: q.get('n'), motiv: q.get('motiv'), tv: q.get('tv'), fein: q.get('fein') };
   const k = q.get('k');
   if (k) {
     try {
@@ -58,6 +58,23 @@ let nameStyle = P.stil === 'schnee' ? 'weiss' : STYLES.includes(P.stil) ? P.stil
 const plural = String(P.n) === '2' ? true : String(P.n) === '1' ? false : /(^|\s)(und|&|\+)(\s|$)|,/i.test(FROM);
 if (NAME) document.title = `Frohe Weihnachten, ${NAME}!`;
 const SUBTITLE = FROM ? `${plural ? 'wünschen' : 'wünscht'} ${FROM}` : '';
+
+// Motiv: Tannenbaum (Standard) oder kugel (Schneekugel, läuft endlos, auch als Fernseh-Hintergrund).
+// Neue Motive kommen als eigene Datei dazu und werden hier eingehängt. tv=1 blendet Hinweise aus, fein=1 = kleinere Zeichen.
+const MOTIVE = {
+  kugel:   { src: 'kugel.js',   label: 'Animierte Schneekugel aus Textzeichen: ein verschneites Dorf' },
+  fenster: { src: 'fenster.js', label: 'Animierter Blick aus einem Fenster auf eine verschneite Winternacht, aus Textzeichen' },
+};
+if (MOTIVE[P.motiv]) {
+  // gemeinsame Einstellungen für alle Zusatzmotive (Name heißt aus historischen Gründen KUGEL)
+  window.KUGEL = { name: NAME, from: FROM, style: nameStyle, plural, tv: String(P.tv) === '1', fein: String(P.fein) === '1' };
+  document.getElementById('c').setAttribute('aria-label', MOTIVE[P.motiv].label);
+  const sc = document.createElement('script'); sc.src = MOTIVE[P.motiv].src; document.body.appendChild(sc);
+  return;
+}
+
+// fein=1: Zeichen auf 2/3, dafür 2,25-mal so viele Punkte (mehr Details)
+const FEIN = String(P.fein) === "1", PD = FEIN ? 2.25 : 1;
 
 const CONFIG = {
   spin: 0.45,           // Drehgeschwindigkeit (rad/s)
@@ -126,7 +143,7 @@ const GROUND = -1.12, Y0 = -0.85, Y1 = 1.0, RB = 0.84, TIERS = 5;
 const radiusAt = u => { const f = (u * TIERS) % 1; return RB * (1 - u) * (0.6 + 0.4 * (1 - f)) + 0.015; };
 
 // Nadeln: Kegel mit Etagen
-for (let n = 0; n < 17000;) {
+for (let n = 0; n < 17000 * PD;) {
   const u = rnd();
   if (rnd() > (1 - u) * 0.9 + 0.1) continue;
   n++;
@@ -136,12 +153,12 @@ for (let n = 0; n < 17000;) {
   add(r * Math.cos(th), y, r * Math.sin(th), Math.cos(th), 0.45, Math.sin(th), T_TREE + u * TREE_DUR + rnd() * 0.3, T_FOL, P_GREEN);
 }
 // Stamm
-for (let n = 0; n < 700; n++) {
+for (let n = 0; n < 700 * PD; n++) {
   const th = rnd() * TAU, v = rnd();
   add(0.1 * Math.cos(th), GROUND + v * (Y0 - GROUND + 0.05), 0.1 * Math.sin(th), Math.cos(th), 0, Math.sin(th), 0.3 + v * 0.4, T_TRUNK, P_TRUNK);
 }
 // Schneeboden
-for (let n = 0; n < 2400; n++) {
+for (let n = 0; n < 2400 * PD; n++) {
   const r = 1.25 * Math.sqrt(rnd()), th = rnd() * TAU;
   add(r * Math.cos(th), GROUND, r * Math.sin(th), 0, 1, 0, 0.05 + r * 0.35, T_GROUND, P_SNOW);
 }
@@ -156,7 +173,7 @@ for (let i = 0; i < NORN; i++) {
   const br = (0.055 + 0.02 * rnd()) * (1 - 0.45 * u);
   const p = ORN_PALS[(rnd() * ORN_PALS.length) | 0];
   const birth = T_ORNS + rnd() * ORNS_DUR;
-  for (let k = 0; k < 260; k++) {
+  for (let k = 0; k < 260 * PD; k++) {
     const zz = rnd() * 2 - 1, a = rnd() * TAU, q = Math.sqrt(1 - zz * zz);
     const nx = q * Math.cos(a), ny = zz, nz = q * Math.sin(a);
     add(ox + nx * br, oy + ny * br, oz + nz * br, nx, ny, nz, birth, T_ORN, p);
@@ -185,7 +202,7 @@ GIFTS.forEach((g, gi) => {
   const birth = 0, start = aX.length;
   const faces = [[0, 1, 0, g.w * g.d], [1, 0, 0, g.h * g.d], [-1, 0, 0, g.h * g.d], [0, 0, 1, g.w * g.h], [0, 0, -1, g.w * g.h]];
   for (const [fx, fy, fz, area] of faces) {
-    const cnt = Math.round(area * 9000);
+    const cnt = Math.round(area * 9000 * PD);
     for (let k = 0; k < cnt; k++) {
       let lx = (rnd() - 0.5) * g.w, ly = rnd() * g.h, lz = (rnd() - 0.5) * g.d;
       if (fx) lx = fx * g.w / 2; if (fy) ly = g.h; if (fz) lz = fz * g.d / 2;
@@ -331,7 +348,7 @@ function layout() {
   cx = W / 2; cy = contentTop + 1.4 * s;
   titleY = contentTop + 3.0 * s + gap; subY = titleY + titleH + subSize * 0.7;
 
-  fs = Math.max(6, Math.min(14, s * 2.9 / 80));
+  fs = FEIN ? Math.max(4, Math.min(14, s * 2.9 / 80) * 2 / 3) : Math.max(6, Math.min(14, s * 2.9 / 80));
   gridFont = `${fs}px ${FONT}`;
   ctx.font = gridFont; cw = ctx.measureText('M').width; chH = fs;
   cols = Math.ceil(W / cw); rows = Math.ceil(H / chH);
