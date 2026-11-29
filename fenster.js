@@ -25,12 +25,12 @@ const hsh = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.545
 const LEVELS = 10, COLORS = [];
 const hsl = (h, s, l) => `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(1)}%)`;
 function pal(fn) { const id = COLORS.length / LEVELS; for (let i = 0; i < LEVELS; i++) COLORS.push(fn(i / (LEVELS - 1))); return id; }
-const P_GREEN  = pal(b => hsl(140 - b * 16, 42 + b * 18, 11 + b * 34));
+const P_GREEN  = pal(b => hsl(155 - b * 15, 42 + b * 16, 11 + b * 34));
 const P_TRUNK  = pal(b => hsl(25, 40, 10 + b * 24));
 const P_RED    = pal(b => hsl(355, 82, 22 + b * 44));
 const P_GOLD   = pal(b => hsl(43, 92, 26 + b * 50));
 const P_WARM   = pal(b => hsl(40, 100, 38 + b * 47));
-const P_SNOW   = pal(b => hsl(215, 30, 26 + b * 64));
+const P_SNOW   = pal(b => hsl(212, 38, 30 + b * 64));
 const P_FAR    = pal(b => hsl(222, 28, 18 + b * 44));
 const P_FLASH  = pal(b => hsl(52, 100, 70 + b * 30));
 const P_WHITE  = pal(b => hsl(210, 25, 55 + b * 43));
@@ -40,7 +40,7 @@ const P_HOUSE  = pal(b => hsl(30, 25, 12 + b * 30));
 const P_ROOF   = pal(b => hsl(4, 50, 16 + b * 28));
 const P_STONE  = pal(b => hsl(220, 8, 22 + b * 40));
 const P_SMOKE  = pal(b => hsl(220, 8, 20 + b * 34));
-const P_MOON   = pal(b => hsl(48, 60, 50 + b * 46));
+const P_MOON   = pal(b => hsl(44, 88, 36 + b * 52));
 const P_STAR   = pal(b => hsl(220, 45, 32 + b * 60));
 const P_WOOD   = pal(b => hsl(24, 45, 8 + b * 32));
 const P_CURT   = pal(b => hsl(352, 60, 10 + b * 36));
@@ -54,7 +54,7 @@ const P_BLUE   = pal(b => hsl(212, 85, 28 + b * 44));
 
 // ---------- Außenwelt als Punktwolke ----------
 const G_GROUND = 0, G_ROCK = 1, G_MSNOW = 2, G_FOL = 3, G_TRUNK = 4, G_WALL = 5, G_ROOF = 6, G_ROOFEDGE = 7, G_WIN = 8,
-      G_FRAME = 9, G_DOOR = 10, G_CROSS = 11, G_CHIM = 12;
+      G_FRAME = 9, G_DOOR = 10, G_CROSS = 11, G_CHIM = 12, G_FSNOW = 13;
 const aX = [], aY = [], aZ = [], aNX = [], aNY = [], aNZ = [], aT = [], aP = [], aPH = [], aW = [];
 function add(x, y, z, nx, ny, nz, type, p, w = 0) {
   const l = Math.hypot(nx, ny, nz) || 1;
@@ -65,19 +65,23 @@ const terrain = (x, z) => 0.55 * Math.sin(x * 0.13 + 0.7) * Math.sin(z * 0.11 + 
 function tNormal(x, z) { const e = 0.05; return [-(terrain(x + e, z) - terrain(x - e, z)) / (2 * e), 1, -(terrain(x, z + e) - terrain(x, z - e)) / (2 * e)]; }
 const XS = 0.95;                                         // halbe Sichtbreite pro Tiefeneinheit (mit Reserve fürs Schwanken)
 
-for (let n = 0; n < 30000 * PD; n++) {
-  const z = 2.5 * Math.pow(75 / 2.5, rnd()), x = (rnd() * 2 - 1) * z * XS + (rnd() - 0.5) * 1.5, y = terrain(x, z);
+// Grundmenge mit rnd (hält die Zufallsfolge und damit die Anordnung von Bäumen/Dorf stabil),
+// zusätzliche Verdichtung der Schneedecke mit Math.random, damit sich nichts verschiebt
+for (let n = 0; n < 48000 * PD; n++) {
+  const R = n < 30000 * PD ? rnd : Math.random;
+  const z = 2.5 * Math.pow(75 / 2.5, R()), x = (R() * 2 - 1) * z * XS + (R() - 0.5) * 1.5, y = terrain(x, z);
   const [nx, ny, nz] = tNormal(x, z);
   add(x, y, z, nx, ny, nz, G_GROUND, P_SNOW, z);
 }
 // Bergkette weit hinten
-const ridge = x => 15 + 7 * Math.sin(x * 0.045 + 1) + 4 * Math.sin(x * 0.13 + 2) + 2 * Math.sin(x * 0.31);
-for (let n = 0; n < 14000 * PD; n++) {
-  const x = (rnd() * 2 - 1) * 120, z = 104 + 10 * Math.sin(x * 0.05), base = terrain(x, z) - 1, top = ridge(x);
-  const y = base + Math.sqrt(rnd()) * (top - base);
+const ridge = x => 21 + 7 * Math.sin(x * 0.045 + 1) + 4 * Math.sin(x * 0.13 + 2) + 2 * Math.sin(x * 0.31);
+for (let n = 0; n < 22000 * PD; n++) {
+  const R = n < 14000 * PD ? rnd : Math.random;
+  const x = (R() * 2 - 1) * 120, z = 104 + 10 * Math.sin(x * 0.05), base = terrain(x, z) - 1, top = ridge(x);
+  const y = base + Math.sqrt(R()) * (top - base);
   const slope = (ridge(x + 0.3) - ridge(x - 0.3)) / 0.6;
-  const snow = y > top - (top - base) * (0.38 + 0.12 * Math.sin(x * 0.7)) ;
-  add(x, y, z, -slope * 0.6, 0.55, -1, snow ? G_MSNOW : G_ROCK, snow ? P_SNOW : P_FAR, z);
+  const snow = y > top - (top - base) * (0.75 + 0.1 * Math.sin(x * 0.7)) || Math.random() < 0.35;
+  add(x, y, z, -slope * 1.4, 0.45, -1, snow ? G_MSNOW : G_ROCK, snow ? P_SNOW : P_FAR, z);
 }
 // Tannen
 function fir(x, z, h, n) {
@@ -86,8 +90,9 @@ function fir(x, z, h, n) {
   n = Math.round(n * PD);
   for (let k = 0; k < n;) {
     const u = rnd(); if (rnd() > (1 - u) * 0.9 + 0.1) continue; k++;
-    const a = rnd() * TAU, rr = rAt(u) * (0.78 + 0.22 * Math.sqrt(rnd()));
-    add(x + rr * Math.cos(a), y0 + th0 + u * (h - th0), z + rr * Math.sin(a), Math.cos(a), 0.45, Math.sin(a), G_FOL, P_GREEN, z);
+    const a = rnd() * TAU, rr = rAt(u) * (0.78 + 0.22 * Math.sqrt(rnd())), f = (u * tiers) % 1;
+    const snow = (f > 0.7 && Math.random() < 0.75) || u > 0.93 || Math.random() < 0.04;
+    add(x + rr * Math.cos(a), y0 + th0 + u * (h - th0), z + rr * Math.sin(a), Math.cos(a), snow ? 1.2 : 0.45, Math.sin(a), snow ? G_FSNOW : G_FOL, snow ? P_WHITE : P_GREEN, z);
   }
   for (let k = 0; k < Math.max(8, n * 0.03); k++) {
     const a = rnd() * TAU, v = rnd(), tr = r * 0.12;
@@ -100,7 +105,10 @@ for (let i = 0, tries = 0; i < 90 && tries < 2000; tries++) {
   const z = 6.5 + 52 * Math.pow(rnd(), 1.3), x = (rnd() * 2 - 1) * z * XS * 0.98;
   if (inVillage(x, z) || (z < 11 && Math.abs(x) < 2.6)) continue;
   const h = 2.6 + rnd() * 2.2;
-  fir(x, z, h, clamp(Math.round(14000 * h * h / (z * z)), 60, 8000)); i++;
+  const n = clamp(Math.round(14000 * h * h / (z * z)), 60, 8000);
+  // Bäume direkt vor der Kirche kleiner und nach rechts, damit die Kirche frei bleibt (gleiche Punktzahl → Anordnung bleibt)
+  if (Math.abs(x - 1.3) < 3 && z > 9 && z < 20) fir(x + 3.2, z, h * 0.55, n); else fir(x, z, h, n);
+  i++;
 }
 // Dorf
 const DV = 75 * PD;                                       // Punkte pro Flächeneinheit
@@ -124,7 +132,7 @@ function wallPt(A, lx, ly, lz, nx, nz, h, rects, wph, wpal) {
 const emitters = [];
 function house(cx, cz, phi, o) {
   const y0 = terrain(cx, cz) - 0.15, A = placer(cx, cz, phi, y0);
-  const { w, d, hw, hr } = o, oh = 0.18, L = d / 2 + oh, wph = rnd();
+  const DV = (o.dens || 75) * PD, { w, d, hw, hr } = o, oh = 0.18, L = d / 2 + oh, wph = rnd();
   const fwin = o.front || [{ x0: -w * 0.4, x1: -w * 0.16, y0: hw * 0.4, y1: hw * 0.82 }, { x0: w * 0.16, x1: w * 0.4, y0: hw * 0.4, y1: hw * 0.82 },
                            { x0: -w * 0.09, x1: w * 0.09, y0: 0, y1: hw * 0.62, door: true }];
   const swin = [{ x0: -d * 0.17, x1: d * 0.17, y0: hw * 0.4, y1: hw * 0.82 }];
@@ -136,7 +144,7 @@ function house(cx, cz, phi, o) {
   }
   const nl = Math.hypot(1, hr / L), rw = w + 2 * oh;
   for (const sz of [1, -1]) for (let k = 0; k < rw * Math.hypot(L, hr) * DV; k++) {
-    const lx = (rnd() - 0.5) * rw, tt = rnd(), edge = tt > 0.88 || rnd() < 0.05;
+    const lx = (rnd() - 0.5) * rw, tt = rnd(), edge = tt > 0.93;
     A(lx, hw + hr * (1 - tt) + 0.03, sz * tt * L, 0, 1 / nl, sz * (hr / L) / nl, edge ? G_ROOFEDGE : G_ROOF, edge ? P_ROOF : P_WHITE);
   }
   if (o.chimney !== false) {
@@ -250,7 +258,7 @@ function layout() {
   F = innerH * 0.95; cxW = (ic0 + ic1) / 2 * cw; hy = ir0 * chH + innerH * 0.56;
   // Mond mittig in der linken oberen Scheibe
   const paneW = (ic1 - ic0) / ncol * cw;
-  moon = { x: ic0 * cw + paneW * 0.5, y: (ir0 + (tr0 - ir0) * 0.5) * chH, r: Math.min((tr0 - ir0) * chH * 0.33, paneW * 0.2) };
+  moon = { x: ic0 * cw + paneW * 0.5, y: (ir0 + (tr0 - ir0) * 0.5) * chH, r: Math.min((tr0 - ir0) * chH * 0.4, paneW * 0.24) };
 
   titleY = (r1 + sillR + 1) * chH + gap; subY = titleY + titleH + subSize * 0.5;
   buildFrame();
@@ -542,20 +550,21 @@ function frame(now) {
     switch (ty) {
       case G_GROUND: {
         const tw = ph > 0.975 ? 0.5 + 0.5 * Math.sin(t * 2.5 + ph * 60) : 0;
-        lv = (1.2 + dif * 4.5 + ph * 2) * fade + tw * 3;
-        ch = tw > 0.7 ? C_STAR : z > 30 ? (ph > 0.6 ? C_COLON : C_DOT) : ph > 0.85 ? C_STAR : ph > 0.4 ? C_COLON : C_DOT;
-        if (z > 45) pl = P_FAR;
+        // strahlend weiße Schneedecke, dicht wie im Vorbild; Schattenmulden bläulich
+        lv = 3.6 + dif * 4.2 + ph * 1.6 - z / 40 + tw * 3;
+        ch = tw > 0.7 ? C_STAR : ph > 0.86 ? C_HASH : ph > 0.62 ? C_STAR : ph > 0.3 ? C_COLON : C_DOT;
+        if (z > 40) pl = P_FAR;
         break;
       }
-      case G_ROCK: lv = 1.5 + dif * 2.5 + ph * 1.5; ch = ph > 0.5 ? C_COLON : C_DOT; break;
-      case G_MSNOW: lv = 4 + dif * 3 + ph * 2; ch = ph > 0.7 ? C_STAR : ph > 0.3 ? C_COLON : C_DOT; pl = P_FAR; break;
+      case G_ROCK: lv = 1.8 + dif * 3 + ph * 1.5; ch = ph > 0.6 ? cc('%') : ph > 0.3 ? C_COLON : C_DOT; break;
+      case G_MSNOW: lv = 3.5 + dif * 5 + ph * 1.5; ch = lv > 7 ? C_HASH : lv > 5 ? cc('%') : C_STAR; pl = dif > 0.35 ? P_SNOW : P_FAR; break;
+      case G_FSNOW: lv = (5 + dif * 4 + ph * 1.2) * Math.max(fade, 0.6); ch = lv > 8 ? C_AT : lv > 6.5 ? C_HASH : C_STAR; break;
       case G_FOL: {
-        if (dif > 0.25 && (i * 0.6180339887) % 1 < 0.3) { ch = ph > 0.6 ? C_STAR : C_COLON; pl = P_WHITE; lv = (3 + dif * 5) * fade; break; }
-        const b = clamp((0.25 + 0.75 * dif) * (0.75 + 0.45 * ph) * fade, 0, 0.999); lv = b * 10; ch = R_FOL[(b * 10) | 0]; break;
+        const b = clamp((0.5 + 0.5 * dif) * (0.8 + 0.35 * ph) * Math.max(fade, 0.7), 0, 0.999); lv = 2 + b * 7; ch = R_FOL[clamp((3 + b * 7) | 0, 0, 9)]; break;
       }
       case G_TRUNK: lv = 2 * fade + 1; ch = C_BAR; break;
       case G_WALL: case G_CHIM: { const b = clamp((0.25 + 0.75 * dif) * (0.8 + 0.3 * ph) * fade, 0, 0.999); lv = b * 9; ch = R_WALL[(b * R_WALL.length) | 0]; break; }
-      case G_ROOF: lv = (3 + dif * 5 + ph) * fade; ch = lv > 6 ? C_HASH : lv > 4 ? C_STAR : C_COLON; break;
+      case G_ROOF: lv = (5 + dif * 4 + ph) * Math.max(fade, 0.65); ch = lv > 7.5 ? C_AT : lv > 5.5 ? C_HASH : C_STAR; break;
       case G_ROOFEDGE: lv = (2 + dif * 4) * fade; ch = C_HASH; break;
       case G_WIN: {
         const w = WV[i], on = Math.sin(t * (0.02 + (w % 1) * 0.03) + w * 40) > -0.75;
@@ -611,14 +620,14 @@ function frame(now) {
     const d = Math.hypot((c + 0.5) * cw - mx, (r + 0.5) * chH - my) / mr;
     if (d <= 1) {
       const b = Math.sqrt(1 - d * d), cr = hsh(c, r);
-      cellChar[k] = cr < 0.16 ? C_o : b > 0.55 ? C_AT : b > 0.25 ? C_O : C_COLON;
+      cellChar[k] = cr < 0.16 ? cc('%') : b > 0.5 ? C_AT : b > 0.2 ? C_HASH : cc('%');
       cellCol[k] = P_MOON * LEVELS + clamp((5 + b * 4 - (cr < 0.16 ? 2 : 0)) | 0, 0, 9);
     } else if (d < 1.7 && hsh(c + 7, r) < 0.35 * (1.7 - d)) { cellChar[k] = C_DOT; cellCol[k] = P_MOON * LEVELS + 1; }
   }
   for (const s of stars) {
     if (cellChar[s.k]) continue;
     const tw = 0.5 + 0.5 * Math.sin(t * 1.1 + s.ph);
-    cellChar[s.k] = s.big && tw > 0.7 ? C_PLUS : C_DOT; cellCol[s.k] = P_STAR * LEVELS + clamp((1 + tw * 5) | 0, 0, 9);
+    cellChar[s.k] = s.big ? (tw > 0.5 ? C_PLUS : C_STAR) : C_DOT; cellCol[s.k] = P_STAR * LEVELS + clamp(((s.big ? 4 : 2) + tw * 5) | 0, 0, 9);
   }
 
   // ---------- Zeichnen ----------
