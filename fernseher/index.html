@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<meta name="color-scheme" content="dark">
+<title>Weihnachten am Fernseher</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="description" content="Ruhige Weihnachts-Animationen aus Textzeichen für den Fernseher.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Weihnachten am Fernseher">
+<meta property="og:description" content="Ruhige Weihnachts-Animationen aus Textzeichen für den Fernseher.">
+<meta property="og:image" content="https://lw-ventures.github.io/weihnachten/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  /* Eine Akzentfarbe (Gold), dunkles Thema wie die Karte, eckige Formen mit Sucher-Ecken statt Rundungen */
+  :root {
+    --bg: #05070f; --panel: #0a1022; --panel-hi: #0e1630; --line: #1d2849; --line-hi: #33457a;
+    --text: #e4e9f6; --muted: #9ba7c5; --faint: #7f8bab; --gold: #f2cb6c; --gold-dim: #a8843a; --red: #ef4757;
+    --mono: "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100dvh; color: var(--text); font: 15px/1.55 var(--mono);
+    background: radial-gradient(ellipse 80% 55% at 70% 0%, #0f1a38 0%, #070b1a 55%, #03040a 100%) fixed, var(--bg);
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .skip { position: absolute; left: 12px; top: -48px; padding: 8px 12px; background: var(--gold); color: #1a1405; z-index: 2; }
+  .skip:focus-visible { top: 12px; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  main {
+    max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 56px) 20px 64px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: clamp(32px, 5vw, 64px); align-items: start;
+  }
+  header { grid-column: 1 / -1; display: grid; gap: 10px; }
+  h1 { margin: 0; font-size: clamp(26px, 4.2vw, 40px); line-height: 1.1; font-weight: 700; color: var(--gold); text-wrap: balance; }
+  h1 span { color: var(--text); }
+  .lead { margin: 0; color: var(--muted); max-width: 56ch; text-wrap: pretty; }
+
+  form { display: grid; gap: 34px; min-width: 0; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+  legend, .label { padding: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+  legend small, .label small { font-weight: 400; color: var(--faint); margin-left: 6px; }
+  .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .prefix { color: var(--muted); white-space: nowrap; }
+  input[type=text] {
+    width: 100%; min-width: 0; padding: 12px 14px; font: 16px var(--mono); color: var(--text);
+    background: rgba(5, 8, 20, 0.75); border: 1px solid var(--line); border-radius: 2px;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  input[type=text]::placeholder { color: var(--faint); }
+  input[type=text]:hover { border-color: var(--line-hi); }
+  input[type=text]:focus-visible { outline: none; border-color: var(--gold); background: rgba(5, 8, 20, 0.95); }
+  .help { font-size: 13px; color: var(--muted); min-height: 1.5em; overflow-wrap: anywhere; }
+  .help.warn { color: #f0b46a; }
+  .count { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+  /* Auswahlkacheln: ganze Kachel ist Klickfläche, gewählte Kachel bekommt goldene Sucher-Ecken */
+  .opts { display: grid; gap: 10px; }
+  .motifs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .switch { justify-self: start; font-size: 14px; color: var(--gold); text-decoration: none; border-bottom: 1px solid var(--gold-dim); padding-bottom: 2px; }
+  .switch:hover { color: #ffd986; }
+  .colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .opt {
+    position: relative; display: grid; gap: 8px; justify-items: center; align-content: center; padding: 16px 8px 12px;
+    cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 2px;
+    transition: border-color .15s ease, background-color .15s ease, transform .15s var(--ease);
+  }
+  .opt::after {
+    content: ""; position: absolute; inset: -5px; pointer-events: none; opacity: 0; transition: opacity .2s ease;
+    --c: var(--gold); --l: 12px; --w: 2px;
+    background:
+      linear-gradient(var(--c) 0 0) top left / var(--l) var(--w), linear-gradient(var(--c) 0 0) top left / var(--w) var(--l),
+      linear-gradient(var(--c) 0 0) top right / var(--l) var(--w), linear-gradient(var(--c) 0 0) top right / var(--w) var(--l),
+      linear-gradient(var(--c) 0 0) bottom left / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom left / var(--w) var(--l),
+      linear-gradient(var(--c) 0 0) bottom right / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom right / var(--w) var(--l);
+    background-repeat: no-repeat;
+  }
+  .opt:hover { border-color: var(--line-hi); background: var(--panel-hi); }
+  .opt:active { transform: scale(0.98); }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt:has(input:checked) { border-color: var(--gold-dim); background: var(--panel-hi); }
+  .opt:has(input:checked)::after { opacity: 1; }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 7px; }
+  .opt small { font-size: 13px; color: var(--muted); }
+  .opt:has(input:checked) small { color: var(--text); }
+  .art { margin: 0; font: 11px/1.15 var(--mono); color: var(--gold); white-space: pre; }
+  .art .s { color: #c8d6f2; } .art .g { color: #63c27e; } .art .r { color: var(--red); } .art .b { color: #6b7fae; }
+  .sample { font: 900 24px "Arial Black", "Segoe UI Black", Impact, sans-serif; line-height: 1.1; }
+  .sample.zucker {
+    background: repeating-linear-gradient(-55deg, #f2f5fb 0 7px, var(--red) 7px 12px);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sample.rot { color: var(--red); }
+  .sample.weiss { color: #f2f5fb; }
+
+  /* Segment-Schalter (Verbform, Darstellung, Vorschaugröße): genau eine Option aktiv */
+  .seg { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--line); border-radius: 2px; width: max-content; max-width: 100%; }
+  .seg label, .seg button {
+    position: relative; display: block; font: 14px var(--mono); color: var(--muted); background: transparent; border: 0;
+    padding: 9px 16px; cursor: pointer; transition: background-color .15s ease, color .15s ease; white-space: nowrap;
+  }
+  .seg > * + * { border-left: 1px solid var(--line); }
+  .seg label:hover, .seg button:hover { color: var(--text); background: var(--panel-hi); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked), .seg button[aria-pressed=true] { background: rgba(242, 203, 108, 0.14); color: var(--gold); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; color: var(--text); font-size: 14px; }
+  .check input { accent-color: var(--gold); width: 18px; height: 18px; margin: 2px 0 0; flex: none; cursor: pointer; }
+  .check span small { display: block; color: var(--muted); font-size: 13px; }
+
+  .result { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); }
+  .result input[type=text] { font-size: 13px; color: var(--muted); text-overflow: ellipsis; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    font: 14px var(--mono); padding: 10px 16px; border-radius: 2px; cursor: pointer; text-decoration: none; white-space: nowrap;
+    border: 1px solid var(--line-hi); background: transparent; color: var(--text);
+    transition: background-color .15s ease, border-color .15s ease, transform .1s var(--ease);
+  }
+  .btn:hover { border-color: var(--gold-dim); background: var(--panel-hi); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--gold); border-color: var(--gold); color: #1a1405; font-weight: 700; }
+  .btn.primary:hover { background: #ffd986; }
+  .tip { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+  [hidden] { display: none !important; }
+
+  /* Vorschau: Handy (hochkant) oder Fernseher (16:9), iframe wird per JS passend skaliert */
+  .preview { position: sticky; top: 24px; display: grid; gap: 14px; min-width: 0; }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .frame { position: relative; width: 100%; overflow: hidden; background: var(--bg); border: 1px solid #222c4a; }
+  .frame.phone { aspect-ratio: 375 / 760; max-width: 340px; justify-self: center; border-radius: 28px; outline: 10px solid #0b0f1c; outline-offset: -1px; margin: 10px 0; }
+  .frame.tv { aspect-ratio: 16 / 9; border-radius: 2px; box-shadow: 0 0 0 6px #0b0f1c, 0 24px 60px rgba(0, 0, 0, 0.5); margin: 6px 0 12px; }
+  .frame iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; }
+  .preview .help { text-align: center; }
+
+  @media (max-width: 880px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    .preview { position: static; }
+  }
+  @media (max-width: 640px) { .motifs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 480px) {
+    .motifs, .colors { gap: 8px; }
+    .art { font-size: 9px; }
+    .row.name { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } }
+  .motifs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tvframe { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg); border: 1px solid #222c4a; box-shadow: 0 0 0 6px #0b0f1c, 0 24px 60px rgba(0, 0, 0, 0.5); margin: 6px 0 14px; }
+  .tvframe iframe, .tvframe video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); object-fit: cover; }
+  #player { position: fixed; inset: 0; width: 100vw; height: 100dvh; background: #000; z-index: 3; object-fit: contain; }
+  main.tv { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
+  @media (max-width: 880px) { main.tv { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<a class="skip" href="#f">Zur Auswahl springen</a>
+<main class="tv">
+  <header>
+    <h1>Weihnachten <span>am Fernseher</span></h1>
+    <p class="lead">Ruhige Endlos-Animationen als Hintergrund. Motiv wählen, Abspielart wählen und im Vollbild starten.</p>
+    <a class="switch" href="../karte/">Zur Weihnachtskarte</a>
+  </header>
+  <form id="f" autocomplete="off" onsubmit="return false">
+    <fieldset>
+      <legend>Motiv</legend>
+      <div class="opts motifs">
+        <label class="opt"><input type="radio" name="motiv" value="fenster" checked>
+<pre class="art" aria-hidden="true"><span class="b">+---+---+</span>
+<span class="b">|</span><span class="s">* .</span><span class="b">|</span><span class="s"> ) </span><span class="b">|</span>
+<span class="b">+---+---+</span>
+<span class="b">|</span><span class="g">^ ^</span><span class="b">|</span><span class="g">^^ </span><span class="b">|</span>
+<span class="b">+---+---+</span></pre><small>Winterfenster</small></label>
+        <label class="opt"><input type="radio" name="motiv" value="winterzug">
+<pre class="art" aria-hidden="true"><span class="b">   /  /</span>
+<span class="b"> /</span><span class="s">  /  </span><span class="b"></span>
+<span class="g">/n_</span><span class="s">   ^</span>
+<span class="r">[=]oo</span><span class="s">  ^ </span><span class="g">^</span>
+<span class="s">.:.:.:.:.:</span></pre><small>Winterzug</small></label>
+      </div>
+      <div class="help" id="motivHelp"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Abspielen als</legend>
+      <div class="seg">
+        <label><input type="radio" name="mode" value="4k" checked>Video 4K</label>
+        <label><input type="radio" name="mode" value="1080">Video Full HD</label>
+        <label><input type="radio" name="mode" value="live">Live</label>
+      </div>
+      <div class="help" id="modeHelp"></div>
+    </fieldset>
+    <fieldset id="feinBox" hidden>
+      <legend>Darstellung</legend>
+      <div class="seg">
+        <label><input type="radio" name="fein" value="0" checked>Normal</label>
+        <label><input type="radio" name="fein" value="1">Fein</label>
+      </div>
+      <div class="help" id="feinHelp"></div>
+    </fieldset>
+    <div class="result">
+      <div class="actions">
+        <button type="button" class="btn primary" id="start">Im Vollbild starten</button>
+        <a class="btn" id="open" target="_blank" rel="noopener">In neuem Tab öffnen</a>
+      </div>
+      <p class="tip">Das Video ist eine Minute lang und wiederholt sich nahtlos. Beenden mit der Zurück-Taste der Fernbedienung oder Esc.</p>
+    </div>
+  </form>
+  <section class="preview" aria-label="Vorschau">
+    <span class="label">Vorschau</span>
+    <div class="tvframe" id="frame"></div>
+  </section>
+</main>
+<video id="player" loop muted playsinline hidden></video>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const base = new URL("../", location.href);
+const HELP = {
+  fenster: "Blick aus dem Zimmer in die Winternacht. Der Weihnachtsmann fliegt jede Minute zweimal vorbei, einmal von jeder Seite.",
+  winterzug: "Verschneite Berge, jede Minute zwei Züge und der Weihnachtsmann, der hinter den Bergen verschwindet.",
+};
+const MODE_HELP = {
+  "4k": "Fertiges Video, gestochen scharf. Läuft auf jedem Fernseher flüssig (ca. 80 MB, braucht etwas zum Laden).",
+  "1080": "Fertiges Video in Full HD: lädt schneller, falls 4K hakt.",
+  live: "Wird live im Browser berechnet. Auf schwachen Fernsehern kann es ruckeln.",
+};
+const picked = n => document.querySelector("input[name=" + n + "]:checked").value;
+const videoUrl = (m, q) => new URL("videos/" + m + "-" + q + ".mp4", location.href).href;
+function liveUrl() {
+  const u = new URL(base); u.searchParams.set("motiv", picked("motiv")); u.searchParams.set("tv", "1");
+  if (picked("fein") === "1") u.searchParams.set("fein", "1");
+  return u.href;
+}
+function currentUrl() { const m = picked("mode"); return m === "live" ? liveUrl() : videoUrl(picked("motiv"), m); }
+function update() {
+  const motiv = picked("motiv"), mode = picked("mode");
+  $("motivHelp").textContent = HELP[motiv];
+  $("modeHelp").textContent = MODE_HELP[mode];
+  $("feinBox").hidden = mode !== "live";
+  $("feinHelp").textContent = picked("fein") === "1" ? "Kleinere Zeichen, mehr Details. Braucht mehr Rechenleistung." : "Gut lesbar und läuft auf jedem Gerät flüssig.";
+  $("open").href = currentUrl();
+  // Vorschau: Video (immer die kleinere Datei) oder Live-Animation
+  const fr = $("frame"); fr.innerHTML = "";
+  if (mode === "live") { const f = document.createElement("iframe"); f.title = "Vorschau"; f.src = liveUrl(); fr.appendChild(f); }
+  else { const v = document.createElement("video"); v.src = videoUrl(motiv, "1080"); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = "auto"; fr.appendChild(v); }
+}
+document.querySelectorAll("input[name=motiv], input[name=fein], input[name=mode]").forEach(r => r.addEventListener("change", update));
+const player = $("player");
+$("start").addEventListener("click", () => {
+  if (picked("mode") === "live") {
+    const f = $("frame").querySelector("iframe");
+    if (f && f.requestFullscreen) f.requestFullscreen().catch(() => { location.href = liveUrl(); }); else location.href = liveUrl();
+    return;
+  }
+  player.src = currentUrl(); player.hidden = false; player.play().catch(() => {});
+  if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
+  else if (player.webkitEnterFullscreen) player.webkitEnterFullscreen();
+});
+const stop = () => { if (!document.fullscreenElement && !player.hidden) { player.pause(); player.hidden = true; player.removeAttribute("src"); player.load(); } };
+document.addEventListener("fullscreenchange", stop);
+addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Backspace") { if (document.fullscreenElement) document.exitFullscreen(); else stop(); } });
+update();
+})();
+</script>
+</body>
+</html>

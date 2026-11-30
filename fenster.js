@@ -510,18 +510,20 @@ function drawSanta(g, ph) {
 let t0 = 0, last = 0, lastDraw = 0, camX = 0, smoke = [], trail = [], santa = null, nextSanta = 12, dirNext = 1;
 const tOffset = reduceMotion ? 5 : 0;
 
-function startSanta(t) { santa = { t0: t, dir: dirNext }; dirNext = -dirNext; nextSanta = t + 60; }
+function startSanta(t, dir) { santa = { t0: t, dir: dir ?? dirNext }; dirNext = -santa.dir; }
+const SANTA_SLOTS = [{ at: 12, dir: 1 }, { at: 42, dir: -1 }];   // je Minute: von links, dann von rechts
+let lastSlot = -1;
 
 function frame(now) {
   requestAnimationFrame(frame);
   if (!ready) { layout(); if (!ready) return; }
   if (!t0) { t0 = now; last = now; }
-  if (now - lastDraw < 30) return;
+  if (!window.__VIDEO && now - lastDraw < 30) return;   // im Videomodus jedes Bild rechnen
   lastDraw = now;
   const dt = Math.min(0.06, (now - last) / 1000); last = now;
   const t = (now - t0) / 1000 + tOffset;
-  camX = reduceMotion ? 0 : 0.55 * Math.sin(t * 0.07) + 0.15 * Math.sin(t * 0.19);
-  const camY = camY0 + (reduceMotion ? 0 : 0.12 * Math.sin(t * 0.05));
+  camX = reduceMotion ? 0 : 0.55 * Math.sin(t * TAU / 60) + 0.15 * Math.sin(t * TAU / 20);   // 60-s-Periode → Video loopt nahtlos
+  const camY = camY0 + (reduceMotion ? 0 : 0.12 * Math.sin(t * TAU / 60 + 1));
   zbuf.fill(0); cellChar.fill(0);
 
   const proj = (x, y, z) => {
@@ -589,7 +591,8 @@ function frame(now) {
   }
 
   // 3) Weihnachtsmann (etwa einmal pro Minute)
-  if (!santa && t >= nextSanta) startSanta(t);
+  { const ct = t % 60, cyc = Math.floor(t / 60);
+    SANTA_SLOTS.forEach((s, i) => { const key = cyc * 2 + i; if (ct >= s.at && ct < s.at + 1 && lastSlot !== key) { lastSlot = key; startSanta(t - (ct - s.at), s.dir); } }); }
   if (santa) drawSantaFrame(t, camY);
   for (let i = trail.length - 1; i >= 0; i--) {
     const q = trail[i]; q.life += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 6 * dt;
