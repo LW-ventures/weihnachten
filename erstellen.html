@@ -182,12 +182,12 @@
 <span class="b">+---+---+</span>
 <span class="b">|</span><span class="g">^ ^</span><span class="b">|</span><span class="g">^^ </span><span class="b">|</span>
 <span class="b">+---+---+</span></pre><small>Winterfenster</small></label>
-        <label class="opt"><input type="radio" name="motiv" value="eisenbahn">
-<pre class="art" aria-hidden="true"><span class="s">  o O</span>
- <span class="r">_||__</span>
-<span class="r">|    |</span><span class="b">=</span><span class="g">[##]</span>
-<span class="b">(o)(o) (o)(o)</span>
-<span class="b">=============</span></pre><small>Eisenbahn</small></label>
+        <label class="opt"><input type="radio" name="motiv" value="schneemann">
+<pre class="art" aria-hidden="true">  <span class="b">_===_</span>
+  <span class="s">(</span><span class="b">.</span><span class="r">&gt;</span><span class="b">.</span><span class="s">)</span>
+ <span class="r">~</span><span class="s">(</span> <span class="b">:</span> <span class="s">)</span><span class="r">~</span>
+<span class="s">(</span>  <span class="b">:</span>  <span class="s">)</span>
+<span class="s">'-----'</span></pre><small>Schneemann</small></label>
       </div>
     </fieldset>
 
@@ -265,7 +265,7 @@ const MAX = 32, LONG = 16;
 const clean = s => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} .,'&+\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX).trim();
 const guessPlural = s => /(^|\s)(und|&|\+)(\s|$)|,/i.test(s);
 const cardUrl = new URL('./', location.href);            // Karte liegt im selben Ordner (index.html)
-const ENDLESS = ['kugel', 'fenster', 'eisenbahn'];                    // laufen endlos → Fernsehmodus sinnvoll
+const ENDLESS = ['kugel', 'fenster'];                    // laufen endlos → Fernsehmodus sinnvoll
 
 let n = 2, nTouched = false, timer = 0;
 
@@ -289,7 +289,7 @@ function state() {
 const MOTIV_HELP = {
   baum: 'Der Baum baut sich ca. 12 Sekunden lang auf, dann kommt der Schlitten.',
   kugel: 'Läuft endlos, es schneit ruhig. Tippen schüttelt die Kugel, F = Vollbild.',
-  eisenbahn: 'Läuft endlos. Die Lok dreht ihre Runden um den Baum, Tippen lässt sie pfeifen. F = Vollbild.',
+  schneemann: 'Der Schneemann baut sich auf und dreht sich. Alle 30 Sekunden (oder beim Tippen) hüpfen seine Kugeln.',
   fenster: 'Läuft endlos. Draußen schneit es, etwa einmal pro Minute fliegt der Schlitten vorbei. F = Vollbild.',
 };
 
