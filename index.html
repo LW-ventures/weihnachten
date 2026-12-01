@@ -67,6 +67,7 @@ const SUBTITLE = FROM ? `${plural ? 'wünschen' : 'wünscht'} ${FROM}` : '';
 const MOTIVE = {
   kugel:   { src: 'kugel.js',   label: 'Animierte Schneekugel aus Textzeichen: ein verschneites Dorf' },
   schneemann: { src: 'schneemann.js', label: 'Animierter Schneemann aus Textzeichen, der sich dreht und ab und zu hüpft' },
+  sack: { src: 'sack.js', label: 'Animierter Geschenkesack aus Textzeichen, der sich dreht und aus dem Geschenke hüpfen' },
   winterzug: { src: 'winterzug.js', label: 'Animierte verschneite Berglandschaft mit Zügen und dem Weihnachtsmann, aus Textzeichen' },
   fenster: { src: 'fenster.js', label: 'Animierter Blick aus einem Fenster auf eine verschneite Winternacht, aus Textzeichen' },
 };
@@ -251,28 +252,101 @@ function makeGlow(r, g, b) {
 const GLOW = { [P_WARM]: makeGlow(255, 185, 90), [P_RED]: makeGlow(255, 70, 70), [P_BLUE]: makeGlow(90, 150, 255), [P_GOLD]: makeGlow(255, 210, 110) };
 const GLOW_WHITE = makeGlow(255, 244, 210);
 
-// ---------- Weihnachtsmann-Schlitten (Blickrichtung rechts) ----------
-// Einfarbige goldene Silhouette: Schlitten mit Weihnachtsmann, gezogen von einem Rentier.
-// Nur die Nase (@) ist rot, die Zügel (~) sind etwas dunkler.
-const SLEIGH_ART = [
-  String.raw`    o                   Y Y  `,
-  String.raw`   ###                  ###  `,
-  String.raw`  #####               #####@ `,
-  String.raw`#########~~~~~~~#######      `,
-  String.raw` #######       ## ## ##      `,
-  String.raw`'=========                   `,
+// ---------- Weihnachtsmann-Schlitten als echtes 3D-Modell ----------
+// Schlitten mit Weihnachtsmann und Geschenkesack, gezogen von einem Rentier mit roter Nase. Das Modell wird entlang
+// der Flugbahn ausgerichtet und dreht sich dadurch echt mit: von der Seite, schräg, von hinten und wieder seitlich.
+// Lokale Koordinaten: x = Flugrichtung, y = oben, z = links; Länge ca. 10 Einheiten, im Bild skaliert mit SM_SCALE.
+const SM_SCALE = 0.105;
+const SM = { x: [], y: [], z: [], nx: [], ny: [], nz: [], m: [], ph: [] };
+// Materialien: Palette und Zeichenrampe
+const SM_MAT = [
+  { p: P_RED, ramp: code(':=+#%') },          // 0 Anzug
+  { p: P_WHITE, ramp: code(':o@@') },         // 1 Bart, Fell, Bommel
+  { p: P_SKIN, ramp: code('.:oo') },          // 2 Gesicht
+  { p: P_TRUNK, ramp: code(':=+#%') },        // 3 Rentier
+  { p: P_TRUNK, ramp: code('.:%#') },         // 4 Sack
+  { p: P_GOLD, ramp: code('-==#') },          // 5 Kufen, Zügel, Zierleisten
+  { p: P_RED, ramp: code('@@@@') },           // 6 Nase (leuchtet)
+  { p: P_TEXT, ramp: code(':+++') },          // 7 Geweih
+  { p: P_GIFT_R, ramp: code(':=+#%') },       // 8 Schlitten
+  { p: P_SILVER, ramp: code('.:##') },        // 9 Gürtel, Stiefel
 ];
-const SPRITE_W = Math.max(...SLEIGH_ART.map(r => r.length)), SPRITE_H = SLEIGH_ART.length;
-const COLMAP = { S: [P_TEXT, 6], D: [P_TEXT, 3], N: [P_RED, 9] };
-const MIRROR = { '(': ')', ')': '(', '/': '\\', '\\': '/', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<' };
-function buildSprite(flip) {
-  return SLEIGH_ART.map(row => {
-    let chars = [...row.padEnd(SPRITE_W)];
-    if (flip) chars = chars.reverse().map(c => MIRROR[c] || c);
-    return chars.map(c => c === ' ' ? null : { ch: c.charCodeAt(0), col: c === '@' ? 'N' : c === '~' ? 'D' : 'S' });
-  });
+const SMD = 70 * (typeof PD === 'number' ? PD : 1);         // Punkte je Modell-Flächeneinheit
+function smAdd(x, y, z, nx, ny, nz, m) { const l = Math.hypot(nx, ny, nz) || 1; SM.x.push(x); SM.y.push(y); SM.z.push(z); SM.nx.push(nx / l); SM.ny.push(ny / l); SM.nz.push(nz / l); SM.m.push(m); SM.ph.push(rnd()); }
+function smEll(cx, cy, cz, rx, ry, rz, m, keep) {
+  const area = 4 * Math.PI * Math.pow((Math.pow(rx * ry, 1.6) + Math.pow(rx * rz, 1.6) + Math.pow(ry * rz, 1.6)) / 3, 1 / 1.6);
+  for (let k = 0, n = Math.round(area * SMD); k < n; k++) {
+    const v = rnd() * 2 - 1, a = rnd() * TAU, q = Math.sqrt(1 - v * v), ux = q * Math.cos(a), uy = v, uz = q * Math.sin(a);
+    if (keep && !keep(ux, uy, uz)) continue;
+    smAdd(cx + ux * rx, cy + uy * ry, cz + uz * rz, ux / rx, uy / ry, uz / rz, m);
+  }
 }
-const SPRITE_R = buildSprite(false), SPRITE_L = buildSprite(true);
+function smTube(x0, y0, z0, x1, y1, z1, r0, r1, m, out) {
+  const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.hypot(dx, dy, dz) || 1e-6, ux = dx / L, uy = dy / L, uz = dz / L;
+  let ax = Math.abs(uy) < 0.9 ? 0 : 1, ay = Math.abs(uy) < 0.9 ? 1 : 0, az = 0;
+  let px = uy * az - uz * ay, py = uz * ax - ux * az, pz = ux * ay - uy * ax; const pl = Math.hypot(px, py, pz); px /= pl; py /= pl; pz /= pl;
+  const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+  const n = Math.max(6, Math.round(TAU * Math.max(r0, r1) * L * SMD * 1.4));
+  for (let k = 0; k < n; k++) {
+    const s = rnd(), a = rnd() * TAU, r = r0 + (r1 - r0) * s, c = Math.cos(a), sn = Math.sin(a);
+    const nx = px * c + qx * sn, ny = py * c + qy * sn, nz = pz * c + qz * sn;
+    (out || smAdd)(x0 + dx * s + nx * r, y0 + dy * s + ny * r, z0 + dz * s + nz * r, nx, ny, nz, m);
+  }
+}
+// Schlitten: geschwungene Seitenwände (Profil), Boden, Rückenlehne, goldene Kufen
+const SLED_PROFILE = (x) => {           // obere Kante der Seitenwand abhängig von x (hinten hoch, vorne Bogen)
+  if (x < -4.6) return 2.6; if (x < -3.0) return 2.6 - (x + 4.6) * 0.45; if (x < -1.6) return 1.9;
+  return 1.9 + Math.pow((x + 1.6) / 1.1, 2) * 0.9;
+};
+for (const side of [-1, 1]) for (let k = 0; k < 4.6 * 1.6 * SMD * 1.5; k++) {
+  const x = -5 + rnd() * 4.6, top = SLED_PROFILE(x), y = 0.7 + rnd() * (top - 0.7);
+  if (x > -0.6 && y < 0.7 + (x + 0.6) * 1.6) continue;                    // vorne nach unten abgeschrägt
+  const trim = top - y < 0.12;
+  smAdd(x, y, side * 0.85, 0, 0, side, trim ? 5 : 8);
+}
+for (let k = 0; k < 4.4 * 1.7 * SMD; k++) smAdd(-5 + rnd() * 4.4, 0.7, (rnd() - 0.5) * 1.7, 0, -1, 0, 8);            // Boden
+for (let k = 0; k < 1.9 * 1.7 * SMD * 1.4; k++) smAdd(-5, 0.7 + rnd() * 1.9, (rnd() - 0.5) * 1.7, -1, 0, 0, 8);      // Rückwand
+for (let k = 0; k < 1.7 * 1.2 * SMD * 1.4; k++) { const y = 1.4 + rnd() * 1.2; smAdd(-0.5 + (y - 1.4) * 0.15, y, (rnd() - 0.5) * 1.7, 1, 0.3, 0, y > 2.5 ? 5 : 8); }   // Bug
+for (const side of [-1, 1]) {                                                // Kufen mit vorderem Bogen
+  for (let k = 0; k < 70 * SMD / 40; k++) { const x = -5.3 + rnd() * 4.6; smAdd(x, 0.15, side * 0.75, 0, -1, 0, 5); }
+  for (let k = 0; k < 40 * SMD / 40; k++) { const a = rnd() * Math.PI * 0.9; smAdd(-0.7 + Math.sin(a) * 0.6, 0.15 + (1 - Math.cos(a)) * 0.6, side * 0.75, 1, 0, 0, 5); }
+  for (const xs of [-4.4, -1.6]) smTube(xs, 0.15, side * 0.75, xs, 0.7, side * 0.8, 0.05, 0.05, 5);
+}
+// Geschenkesack hinten im Schlitten
+smEll(-4.2, 2.1, 0.15, 0.75, 0.85, 0.7, 4);
+smTube(-4.15, 2.85, 0.15, -4.1, 3.15, 0.15, 0.22, 0.32, 4);
+smTube(-4.15, 2.88, 0.15, -4.15, 2.96, 0.15, 0.26, 0.26, 5);
+// Weihnachtsmann
+smEll(-3.1, 2.15, 0, 0.6, 0.7, 0.62, 0);                                    // Körper
+smTube(-3.1, 1.75, 0, -3.1, 1.85, 0, 0.62, 0.64, 9);                        // Gürtel
+smEll(-2.82, 2.55, 0, 0.32, 0.38, 0.4, 1, (ux) => ux > 0.1);                // Bart vorne
+smEll(-2.95, 3.05, 0, 0.3, 0.32, 0.3, 2);                                   // Kopf
+smEll(-2.66, 2.95, 0, 0.18, 0.2, 0.28, 1);                                  // Bart am Kinn
+smTube(-3.0, 3.3, 0, -3.35, 3.95, 0, 0.32, 0.06, 0);                        // Mütze (Kegel)
+smTube(-3.0, 3.28, 0, -3.0, 3.38, 0, 0.34, 0.34, 1);                        // Fellrand
+smEll(-3.4, 3.98, 0, 0.12, 0.12, 0.12, 1);                                  // Bommel
+for (const side of [-1, 1]) smTube(-3.0, 2.5, side * 0.45, -2.2, 2.2, side * 0.32, 0.17, 0.14, 0);   // Arme mit den Zügeln
+for (const side of [-1, 1]) smEll(-2.15, 2.18, side * 0.3, 0.12, 0.1, 0.1, 9);                      // Handschuhe
+// Zügel bis zum Rentier
+for (const side of [-1, 1]) for (let k = 0; k < 50 * SMD / 40; k++) { const s = rnd(); smAdd(-2.1 + s * 5.9, 2.2 + Math.sin(s * Math.PI) * -0.3 + s * 0.5, side * (0.3 - s * 0.05), 0, 1, 0, 5); }
+// Rentier (Beine kommen pro Bild dazu, damit es läuft)
+smEll(3.2, 2.25, 0, 1.15, 0.48, 0.4, 3);                                    // Rumpf
+smTube(4.0, 2.4, 0, 4.6, 3.25, 0, 0.26, 0.2, 3);                            // Hals
+smEll(4.95, 3.35, 0, 0.45, 0.25, 0.23, 3);                                  // Kopf
+smEll(5.42, 3.28, 0, 0.11, 0.1, 0.1, 6);                                    // rote Nase
+for (const side of [-1, 1]) {
+  smTube(4.75, 3.5, side * 0.15, 4.6, 3.75, side * 0.25, 0.06, 0.03, 3);    // Ohren
+  smTube(4.85, 3.55, side * 0.1, 4.6, 4.35, side * 0.38, 0.05, 0.03, 7);    // Geweih
+  smTube(4.72, 3.95, side * 0.25, 4.95, 4.35, side * 0.4, 0.035, 0.02, 7);
+  smTube(4.62, 4.2, side * 0.33, 4.4, 4.55, side * 0.45, 0.03, 0.02, 7);
+}
+smTube(2.1, 2.45, 0, 1.8, 2.65, 0, 0.12, 0.05, 1);                          // Schwanz
+smTube(3.7, 1.8, 0, 3.7, 2.75, 0, 0.5, 0.5, 5);                             // Geschirr
+const SM_N = SM.x.length;
+const SM_X = Float32Array.from(SM.x), SM_Y = Float32Array.from(SM.y), SM_Z = Float32Array.from(SM.z);
+const SM_NX = Float32Array.from(SM.nx), SM_NY = Float32Array.from(SM.ny), SM_NZ = Float32Array.from(SM.nz);
+const SM_M = Uint8Array.from(SM.m), SM_PH = Float32Array.from(SM.ph);
+
 
 // Flugbahn in Kamerakoordinaten: von links herein (vor dem Baum), einmal ganz herum, rechts hinaus
 const SL_R = 0.95, SL_Y = 0.05, SL_SPEED = 2.4;
@@ -619,23 +693,37 @@ function frame(now) {
     const st = t - sleigh.t0;
     if (st >= SLEIGH_DUR) { sleigh.state = 'done'; sleigh.doneT = t; }
     else {
-      const P = sleighPos(st * SL_SPEED);
-      const y2 = P.y * CT - P.z * ST, z2 = P.y * ST + P.z * CT, p = D / (D - z2);
-      const px = cx + P.x * sc * p, py = cy - y2 * sc * p;
-      const spr = P.dir > 0 ? SPRITE_R : SPRITE_L;
-      const c0 = Math.round(px / cw - SPRITE_W / 2), r0 = Math.round(py / chH) - SPRITE_H + 1;
-      const dim = clamp(Math.round((p - 1) * 12), -3, 1);
-      for (let r = 0; r < SPRITE_H; r++) for (let c = 0; c < SPRITE_W; c++) {
-        const cell = spr[r][c]; if (!cell) continue;
-        const [pl, lv0] = COLMAP[cell.col];
-        put(c0 + c, r0 + r, cell.ch, pl * LEVELS + clamp(lv0 + dim, 0, 9), cell.col === 'N' ? T_NOSE : T_SLEIGH, p + 0.05);
+      const P = sleighPos(st * SL_SPEED), P2 = sleighPos(st * SL_SPEED + 0.03);
+      // Ausrichtung entlang der Flugbahn: f = vorwärts, s = links, u = oben; in der Kurve leicht nach innen geneigt
+      let fx = P2.x - P.x, fy = P2.y - P.y, fz = P2.z - P.z; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+      let sx = -fz, sz = fx; { const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l; }
+      let ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy;
+      if (P.orbit >= 0 && P.orbit <= 1) { const il = Math.hypot(P.x, P.z) || 1, bank = 0.38 * Math.min(1, P.orbit * 6, (1 - P.orbit) * 6); ux -= P.x / il * bank; uz -= P.z / il * bank; }
+      { const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l; }
+      let sy; sx = fy * uz - fz * uy; sy = fz * ux - fx * uz; sz = fx * uy - fy * ux;
+      const K = SM_SCALE;
+      const drawPt = (lx, ly, lz, nx, ny, nz, m, ph) => {
+        const qx = P.x + (fx * lx + ux * ly + sx * lz) * K, qy = P.y + (fy * lx + uy * ly + sy * lz) * K, qz = P.z + (fz * lx + uz * ly + sz * lz) * K;
+        const y2 = qy * CT - qz * ST, z2 = qy * ST + qz * CT, p = D / (D - z2);
+        const col = ((cx + qx * sc * p) / cw) | 0, row = ((cy - y2 * sc * p) / chH) | 0;
+        const wx = fx * nx + ux * ny + sx * nz, wy = fy * nx + uy * ny + sy * nz, wz = fz * nx + uz * ny + sz * nz;
+        const ny2 = wy * CT - wz * ST, nz2 = wy * ST + wz * CT;
+        const dif = Math.max(0, wx * LX + ny2 * LY + nz2 * LZ), mat = SM_MAT[m];
+        const b = clamp((0.32 + 0.68 * dif) * (0.88 + 0.22 * ph), 0, 0.999);
+        put(col, row, mat.ramp[(b * mat.ramp.length) | 0], mat.p * LEVELS + (m === 6 ? 9 : clamp((1.5 + b * 8.5) | 0, 1, 9)), m === 6 ? T_NOSE : T_SLEIGH, p + 0.0005);
+      };
+      for (let i = 0; i < SM_N; i++) drawPt(SM_X[i], SM_Y[i], SM_Z[i], SM_NX[i], SM_NY[i], SM_NZ[i], SM_M[i], SM_PH[i]);
+      // Rentierbeine: Rennbewegung in 3 Stufen (gestreckt → halb → angezogen)
+      const stp = Math.round((0.5 + 0.5 * Math.sin(t * 11)) * 2) / 2, legOut = (x, y, z, nx, ny, nz, m) => drawPt(x, y, z, nx, ny, nz, m, 0.5);
+      for (const side of [-0.22, 0.22]) {
+        smTube(3.95, 2.0, side, 3.95 + 1.3 - stp * 1.0, 2.0 - 0.75 - stp * 0.25, side, 0.11, 0.07, 3, legOut);
+        smTube(2.4, 2.0, side, 2.4 - 1.3 + stp * 1.0, 2.0 - 0.75 - stp * 0.25, side, 0.12, 0.07, 3, legOut);
       }
       // Glitzerspur hinter dem Schlitten
-      const tailX = px - P.dir * SPRITE_W * cw * 0.5, tailY = py - chH * 1.5;
-      for (let i = 0; i < 4; i++) {
-        addFx({ x: tailX + (Math.random() - 0.5) * cw * 2, y: tailY + (Math.random() - 0.5) * chH * 3,
-          vx: -P.dir * (5 + Math.random() * 15), vy: 4 + Math.random() * 12, g: 10, life: 0, max: 0.9 + Math.random() * 0.9, z: p, kind: 0 });
-      }
+      { const tx = P.x - fx * 0.45, ty = P.y - fy * 0.45 + 0.08, tz = P.z - fz * 0.45;
+        const y2 = ty * CT - tz * ST, z2 = ty * ST + tz * CT, p = D / (D - z2), px = cx + tx * sc * p, py = cy - y2 * sc * p;
+        for (let i = 0; i < 4; i++) addFx({ x: px + (Math.random() - 0.5) * cw * 2, y: py + (Math.random() - 0.5) * chH * 2,
+          vx: -fx * (8 + Math.random() * 14), vy: 4 + Math.random() * 12, g: 10, life: 0, max: 0.9 + Math.random() * 0.9, z: p, kind: 0 }); }
       // Geschenke abwerfen: vier Abwürfe gleichmäßig verteilt während der Runde um den Baum
       if (P.orbit >= 0 && P.orbit <= 1) {
         giftState.forEach((g, gi) => {

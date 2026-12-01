@@ -48,6 +48,7 @@ const P_FLASH  = pal(b => hsl(52, 100, 70 + b * 30));
 const P_RED    = pal(b => hsl(355, 82, 22 + b * 44));
 const P_CANDY  = pal(b => hsl(354, 92, 34 + b * 28));
 const P_ICE    = pal(b => hsl(200, 90, 70 + b * 26));
+const P_LAKE   = pal(b => hsl(196, 62, 30 + b * 50));
 const P_MOON   = pal(b => hsl(44, 88, 36 + b * 52));
 const P_STAR   = pal(b => hsl(220, 45, 32 + b * 60));
 const P_STEAM  = pal(b => hsl(215, 15, 34 + b * 60));
@@ -83,6 +84,7 @@ const farV = u => Math.min(farL(u), farC(u), farR(u));
 const nearV = poly([[-150, 350], [0, 345], [30, 318], [80, 268], [110, 288], [150, 318], [180, 300], [230, 284], [290, 280], [340, 290], [390, 296], [425, 262], [465, 228], [510, 240], [555, 238], [585, 268], [620, 292], [680, 312], [720, 322], [760, 318], [800, 305], [840, 302], [875, 318], [905, 345], [940, 380], [1000, 415], [1060, 445]]);
 const FAR_Z = 900, NEAR_Z = 160;
 
+const [LAKE_X, LAKE_Z] = gAt(750, 500), LAKE_RX = 12, LAKE_RZ = 12;     // gefrorener See (Mitte, hinter den Bäumen)
 // Schneeboden (leicht wellig), dichter vorn
 for (let n = 0; n < 0; n++) {   // Boden wird pro Zelle gefüllt (siehe fillGround)
   const z = 18 * Math.pow(FAR_Z / 18, rnd()), x = (rnd() * 2 - 1) * z * 0.95;
@@ -189,9 +191,12 @@ function fir(x, z, h) {
 // [u, v Fuß, Höhe in Pixeln] aus der Skizze
 [[45, 500, 110], [155, 580, 160], [222, 472, 42], [337, 532, 92], [333, 440, 46], [700, 618, 185], [706, 480, 98],
  [905, 552, 175], [938, 548, 130], [1012, 642, 300], [1060, 492, 112], [1195, 508, 150], [1212, 538, 120],
- [1272, 638, 270], [1390, 512, 180], [1448, 600, 260], [1120, 460, 60], [850, 470, 70], [560, 455, 55], [470, 600, 90]]
+ [1272, 638, 270], [1390, 512, 180], [1448, 600, 260], [1120, 460, 60], [850, 470, 70], [560, 455, 55], [470, 600, 90],
+ [322, 440, 50], [356, 433, 40], [388, 447, 60], [414, 437, 44], [446, 449, 54], [372, 460, 66],   // rechts neben dem Tunnel
+ [790, 578, 110], [640, 562, 92], [905, 488, 60]]                                                  // vor und neben dem See
   .forEach(([u, v, hp]) => {
     let [x, z] = gAt(u, v); const h = hp / DF * z;
+    if (((x - LAKE_X) / LAKE_RX) ** 2 + ((z - LAKE_Z) / LAKE_RZ) ** 2 < 1.3) return;   // keine Bäume auf dem Eis
     for (let it = 0; it < 20 && trackDist(x, z) < h * 0.4 + 3; it++) x += (u < 750 ? 1 : 1) * 2.5;   // vom Gleis wegrücken
     fir(x, z, h);
   });
@@ -521,9 +526,18 @@ function frame(now) {
       const x = ((c + 0.5) * cw - cx) * z / FP + camX;
       const gx = Math.floor(x * 3), gz = Math.floor(z * 3), h = hsh(gx, gz), drift = 0.5 + 0.5 * Math.sin(x * 0.11 + z * 0.07) * Math.cos(x * 0.05 - z * 0.13);
       const tw = h > 0.985 ? 0.5 + 0.5 * Math.sin(t * 2.5 + h * 80) : 0;
-      let lv = (4.2 + drift * 3 + h * 1.4) * fade + tw * 3;
-      const ch = tw > 0.7 ? C_STAR : z > 160 ? (h > 0.5 ? C_COLON : C_DOT) : h > 0.82 ? C_HASH : h > 0.55 ? C_STAR : h > 0.25 ? C_COLON : C_DOT;
-      cellChar[k] = ch; cellCol[k] = (z > 260 ? P_FAR : P_SNOW) * LEVELS + clamp(lv | 0, 0, 9);
+      const lx = (x - LAKE_X) / LAKE_RX, lz = (z - LAKE_Z) / LAKE_RZ, ld = lx * lx + lz * lz;
+      if (ld < 1) {                                            // Eis: glatte, bläuliche Fläche mit Streifen und Glanzpunkten
+        // Eis spiegelt: helle, glatte Fläche, ein heller Lichtschein in der Mitte, feine Streifen und Glanzpunkte
+        const streak = Math.sin(z * 2.2 + x * 0.15) > 0.5, glint = h > 0.94 && Math.sin(t * 1.5 + h * 70) > 0.2;
+        const sheen = Math.exp(-((x - LAKE_X - 3) ** 2) / 30) * (1 - ld);
+        cellChar[k] = glint ? C_STAR : streak ? C_EQ : C_DASH;
+        cellCol[k] = (glint || sheen > 0.55 ? P_WHITE : P_LAKE) * LEVELS + clamp((glint ? 9 : 5 + (1 - ld) * 1.5 + sheen * 2.2 + (streak ? 0.8 : 0)) | 0, 0, 9);
+        continue;
+      }
+      let lv = 7.1 + drift * 1.3 + h * 0.5 - z / 260 + tw * 2 + (ld < 1.35 ? 0.8 : 0);   // verschneiter Uferrand etwas heller
+      const ch = tw > 0.7 ? C_STAR : z < 70 ? C_HASH : z < 160 ? (h > 0.3 ? C_HASH : C_STAR) : z < 320 ? C_STAR : C_COLON;
+      cellChar[k] = ch; cellCol[k] = P_SNOW * LEVELS + clamp(lv | 0, 0, 9);
     }
   }
   // 5) Mond oben rechts, Sterne, Schneefall

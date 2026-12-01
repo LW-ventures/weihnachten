@@ -64,7 +64,7 @@
 
   /* Auswahlkacheln: ganze Kachel ist Klickfläche, gewählte Kachel bekommt goldene Sucher-Ecken */
   .opts { display: grid; gap: 10px; }
-  .motifs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .motifs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .switch { justify-self: start; font-size: 14px; color: var(--gold); text-decoration: none; border-bottom: 1px solid var(--gold-dim); padding-bottom: 2px; }
   .switch:hover { color: #ffd986; }
   .colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -185,6 +185,12 @@
  <span class="r">~</span><span class="s">(</span> <span class="b">:</span> <span class="s">)</span><span class="r">~</span>
 <span class="s">(</span>  <span class="b">:</span>  <span class="s">)</span>
 <span class="s">'-----'</span></pre><small>Schneemann</small></label>
+        <label class="opt"><input type="radio" name="motiv" value="sack">
+<pre class="art" aria-hidden="true">  <span class="g">[#]</span><span class="b">[=]</span>
+  <span class="s">\</span><span class="r">~~~</span><span class="s">/</span>
+ <span class="r">( </span><span class="s">*</span><span class="r"> )</span>
+<span class="r">(     )</span>
+ <span class="r">'---'</span></pre><small>Geschenkesack</small></label>
       </div>
     </fieldset>
 
@@ -287,6 +293,7 @@ const MOTIV_HELP = {
   baum: 'Der Baum baut sich ca. 12 Sekunden lang auf, dann kommt der Schlitten.',
   kugel: 'Läuft endlos, es schneit ruhig. Tippen schüttelt die Kugel, F = Vollbild.',
   schneemann: 'Der Schneemann baut sich auf und dreht sich. Alle 30 Sekunden (oder beim Tippen) hüpfen seine Kugeln.',
+  sack: 'Der Geschenkesack dreht sich. Ab und zu (oder beim Tippen) wackelt er und Geschenke hüpfen heraus.',
   winterzug: 'Läuft endlos. Jede Minute fahren zwei Züge und der Weihnachtsmann fliegt vorbei. F = Vollbild.',
   fenster: 'Läuft endlos. Draußen schneit es, etwa einmal pro Minute fliegt der Schlitten vorbei. F = Vollbild.',
 };
